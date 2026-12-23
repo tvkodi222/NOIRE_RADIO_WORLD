@@ -22,11 +22,10 @@ class RadioPlaybackService : MediaSessionService() {
     ): MediaSession? = mediaSession
 
     override fun onDestroy() {
-        mediaSession?.let { session ->
-            session.player.release()
-            session.release()
+        mediaSession?.run {
+            player.release()
+            release()
         }
-
         mediaSession = null
         super.onDestroy()
     }
