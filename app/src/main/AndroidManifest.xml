@@ -20,5 +20,14 @@
             </intent-filter>
         </activity>
 
+
+        <service
+            android:name=".player.RadioPlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

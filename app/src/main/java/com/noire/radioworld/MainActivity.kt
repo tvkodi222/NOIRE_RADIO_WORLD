@@ -1,5 +1,6 @@
 package com.noire.radioworld
 
+import android.content.ComponentName
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -15,64 +16,100 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import com.noire.radioworld.player.RadioPlayer
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.noire.radioworld.player.RadioPlaybackService
 
 class MainActivity : ComponentActivity() {
 
-    private lateinit var radioPlayer: RadioPlayer
+    private var controllerFuture:
+        com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        radioPlayer = RadioPlayer(this)
+        val sessionToken = SessionToken(
+            this,
+            ComponentName(this, RadioPlaybackService::class.java)
+        )
+
+        val future = MediaController.Builder(this, sessionToken)
+            .buildAsync()
+
+        controllerFuture = future
 
         setContent {
+            var player by remember { mutableStateOf<Player?>(null) }
+            var connectionError by remember { mutableStateOf(false) }
+
+            DisposableEffect(future) {
+                future.addListener({
+                    try {
+                        player = future.get()
+                    } catch (_: Exception) {
+                        connectionError = true
+                    }
+                }, mainExecutor)
+
+                onDispose { }
+            }
+
             RadioWorldScreen(
-                radioPlayer = radioPlayer
+                player = player,
+                connectionError = connectionError
             )
         }
     }
 
     override fun onDestroy() {
-        radioPlayer.release()
+        controllerFuture?.let {
+            MediaController.releaseFuture(it)
+        }
+        controllerFuture = null
         super.onDestroy()
     }
 }
 
 @Composable
-private fun RadioWorldScreen(radioPlayer: RadioPlayer) {
+private fun RadioWorldScreen(
+    player: Player?,
+    connectionError: Boolean
+) {
     var url by remember { mutableStateOf("") }
     var playing by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("READY TO PLAY") }
+    var status by remember { mutableStateOf("CONNECTING TO RADIO SERVICE") }
 
-    DisposableEffect(radioPlayer) {
+    DisposableEffect(player) {
         val listener = object : Player.Listener {
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
                 status = if (isPlaying) "PLAYING" else "NOT PLAYING"
             }
 
-            override fun onPlayerError(error: PlaybackException) {
-                playing = false
-                status = "PLAYBACK ERROR: ${error.errorCodeName}"
+            override fun onPlaybackStateChanged(state: Int) {
+                status = when (state) {
+                    Player.STATE_BUFFERING -> "BUFFERING..."
+                    Player.STATE_READY -> "READY"
+                    Player.STATE_ENDED -> "STREAM ENDED"
+                    Player.STATE_IDLE -> "READY TO PLAY"
+                    else -> status
+                }
             }
 
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_BUFFERING) {
-                    status = "BUFFERING..."
-                } else if (playbackState == Player.STATE_READY) {
-                    status = "READY"
-                } else if (playbackState == Player.STATE_ENDED) {
-                    status = "STREAM ENDED"
-                }
+            override fun onPlayerError(error: PlaybackException) {
+                playing = false
+                status = "ERROR: ${error.errorCodeName}"
             }
         }
 
-        radioPlayer.addListener(listener)
+        player?.addListener(listener)
+
         onDispose {
-            radioPlayer.removeListener(listener)
+            player?.removeListener(listener)
         }
     }
 
@@ -113,7 +150,14 @@ private fun RadioWorldScreen(radioPlayer: RadioPlayer) {
 
                 Spacer(Modifier.height(36.dp))
 
-                Text(status, color = Color(0xFFB58CFF))
+                Text(
+                    when {
+                        connectionError -> "SERVICE CONNECTION ERROR"
+                        player == null -> "CONNECTING..."
+                        else -> status
+                    },
+                    color = Color(0xFFB58CFF)
+                )
 
                 Spacer(Modifier.height(20.dp))
 
@@ -128,30 +172,48 @@ private fun RadioWorldScreen(radioPlayer: RadioPlayer) {
 
                 Spacer(Modifier.height(24.dp))
 
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Button(
                         onClick = {
-                            radioPlayer.play(url)
-                            status = "CONNECTING..."
+                            val stream = url.trim()
+                            if (stream.startsWith("https://") ||
+                                stream.startsWith("http://")
+                            ) {
+                                player?.apply {
+                                    setMediaItem(MediaItem.fromUri(stream))
+                                    prepare()
+                                    play()
+                                }
+                                status = "CONNECTING..."
+                            } else {
+                                status = "INVALID STREAM URL"
+                            }
                         },
-                        enabled = !playing && url.isNotBlank()
+                        enabled = player != null &&
+                            !playing &&
+                            url.isNotBlank()
                     ) {
                         Text("PLAY")
                     }
 
                     Button(
-                        onClick = { radioPlayer.pause() },
-                        enabled = playing
+                        onClick = {
+                            player?.pause()
+                        },
+                        enabled = player != null && playing
                     ) {
                         Text("PAUSE")
                     }
 
                     OutlinedButton(
                         onClick = {
-                            radioPlayer.stop()
+                            player?.stop()
                             playing = false
                             status = "STOPPED"
-                        }
+                        },
+                        enabled = player != null
                     ) {
                         Text("STOP")
                     }
