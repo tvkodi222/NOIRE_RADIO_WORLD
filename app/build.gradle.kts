@@ -12,8 +12,8 @@ android {
         applicationId = "com.noire.radioworld"
         minSdk = 23
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 22
+        versionName = "3.0"
     }
 
     signingConfigs {

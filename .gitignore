@@ -1,7 +1,12 @@
-.gradle/
 build/
-**/build/
+.gradle/
 local.properties
-.idea/
-*.iml
-.DS_Store
+*.apk
+*.backup*
+keys/
+*.jks
+*.keystore
+BACKUP_*/
+ARTIFACTS_*/
+INSTALLED_ORIGINAL.apk
+build_error.txt

@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#03040a;color:#fff;font-family:-apple-system,Roboto,Arial,sans-serif}
+#scene{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#top{position:fixed;top:0;left:0;right:0;padding:18px 16px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(#03040aee,#03040a00);z-index:10}
+#brand{font-size:13px;letter-spacing:4px;color:#b58cff;font-weight:800}
+#brand small{display:block;color:#fff;letter-spacing:2px;font-size:10px;margin-top:3px;opacity:.7}
+#close,#favs,#spin{width:40px;height:40px;border-radius:50%;border:1px solid #ffffff2b;background:#151225cc;color:#fff;font-size:22px}
+#hint{position:fixed;left:16px;right:16px;bottom:22px;text-align:center;font-size:12px;letter-spacing:1px;color:#b9b3c9;z-index:5;transition:.3s}
+#panel{position:fixed;left:0;right:0;bottom:0;height:60%;background:#0b0914f7;border-radius:24px 24px 0 0;border-top:1px solid #b58cff33;transform:translateY(105%);transition:.35s cubic-bezier(.2,.8,.2,1);z-index:20;display:flex;flex-direction:column;backdrop-filter:blur(20px)}
+#panel.open{transform:translateY(0)}
+#panelHead{display:flex;justify-content:space-between;align-items:center;padding:18px 18px 10px;border-bottom:1px solid #ffffff12}
+#place{font-size:12px;letter-spacing:2px;color:#b58cff;font-weight:800;max-width:85%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#panelHead button{background:none;border:0;color:#fff;font-size:26px}
+#list{overflow-y:auto;padding:8px 10px 30px}
+.station{display:flex;align-items:center;gap:12px;padding:11px;border-radius:16px;margin:6px 0;background:#151225;border:1px solid #ffffff0d}
+.station img,.dot{width:42px;height:42px;border-radius:12px;object-fit:cover;background:#2a2440;flex:none}
+.dot{display:flex;align-items:center;justify-content:center}
+.dot:after{content:"";width:10px;height:10px;border-radius:50%;background:#b58cff;box-shadow:0 0 14px #b58cff}
+.meta{flex:1;min-width:0}
+.name{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{font-size:11px;color:#958fa5;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.station .play{border:0;border-radius:10px;background:#6d4aff;color:#fff;font-weight:800;font-size:10px;padding:9px 12px;letter-spacing:1px}
+.fav{border:0;background:#211a36;color:#b58cff;width:34px;height:34px;border-radius:10px;font-size:19px;line-height:1;flex:none}
+.fav.on{background:#b58cff;color:#120b20}
+#loading{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:11px;letter-spacing:3px;color:#b58cff;display:none;z-index:15;text-align:center}
+#loading:after{content:"";display:block;width:170px;height:2px;margin:15px auto;background:linear-gradient(90deg,transparent,#b58cff,transparent);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.2}}
+#pointInfo{position:fixed;left:12px;bottom:12px;z-index:40;background:rgba(8,12,30,.92);border:1px solid rgba(120,140,255,.35);border-radius:14px;padding:10px 12px;color:#e8ecff;font:12px system-ui;max-width:280px;display:none}
+#pointInfo button{background:rgba(90,120,255,.2);border:1px solid rgba(120,140,255,.35);color:#e8ecff;border-radius:8px;padding:5px 8px;font-size:10px;cursor:pointer}
+#pointCoords{font-weight:700;font-size:13px;margin-bottom:3px}
+#pointCountry{color:#aab4d4;font-size:11px}
+#zoomCtl{position:fixed;right:12px;bottom:12px;z-index:40;display:flex;flex-direction:column;gap:6px}
+#zoomCtl button{width:38px;height:38px;border-radius:10px;background:rgba(8,12,30,.9);border:1px solid rgba(120,140,255,.35);color:#e8ecff;font-size:18px;cursor:pointer}
+#stationCard{position:fixed;right:12px;top:64px;z-index:50;background:rgba(8,12,30,.96);border:1px solid rgba(120,140,255,.4);border-radius:14px;padding:12px;color:#e8ecff;font:12px system-ui;width:250px;display:none}
+#stationCard b{display:block;font-size:13px;margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stationCard .row{display:flex;gap:6px;flex-wrap:wrap}
+#stationCard button{background:rgba(90,120,255,.18);border:1px solid rgba(120,140,255,.35);color:#e8ecff;border-radius:8px;padding:6px 8px;font-size:11px;cursor:pointer}
+#recStop{background:rgba(255,50,50,.25)!important;border-color:rgba(255,80,80,.6)!important}
+#recDot{display:none;width:9px;height:9px;border-radius:50%;background:#ff3b3b;margin-right:5px;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.25}}
+#coordToast{position:fixed;left:50%;top:58px;transform:translate(-50%,-8px);z-index:70;background:rgba(8,12,30,.95);border:1px solid rgba(120,140,255,.4);border-radius:10px;padding:7px 11px;color:#dfe6ff;font:11px system-ui;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+#coordToast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="top">
+  <div id="brand">NOIRÉ<small>WORLD RADIO GLOBE · BUILD 9 FIX</small></div>
+  <div style="display:flex;gap:8px">
+    <button id="favs" onclick="showFavorites()">★</button>
+    <button id="close" onclick="closeGlobe()">×</button>
+  </div>
+</div>
+<div id="hint">DODIRNI GLOBU ZA STANICE U TOM KRAJU</div>
+<div id="loading">SCANNING THE PLANET</div>
+<div id="panel">
+  <div id="panelHead">
+    <div id="place">LOCAL STATIONS</div>
+    <button onclick="closePanel()">×</button>
+  </div>
+  <div id="list"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js">setTimeout(()=>{
+  if(typeof window.playStation==='function'&&!window.__stationWrapped){
+    window.__stationWrapped=true;
+    const orig=window.playStation;
+    window.playStation=function(url,name,country,favicon){
+      selectedStation={url,name:name||'Radio',country:country||'',favicon:favicon||''};
+      updateStationCard();
+      return orig.apply(this,arguments);
+    };
+  }
+},0);
+</script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3">setTimeout(()=>{
+  if(typeof window.playStation==='function'&&!window.__stationWrapped){
+    window.__stationWrapped=true;
+    const orig=window.playStation;
+    window.playStation=function(url,name,country,favicon){
+      selectedStation={url,name:name||'Radio',country:country||'',favicon:favicon||''};
+      updateStationCard();
+      return orig.apply(this,arguments);
+    };
+  }
+},0);
+</script>
+<script>
+const canvas=document.getElementById('scene');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x03040a);
+const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,500);
+camera.position.set(0,0,6.4);
+const group=new THREE.Group();
+scene.add(group);
+const labelsGroup=new THREE.Group();
+group.add(labelsGroup);
+const labelSprites=[];
+const earthGeo=new THREE.SphereGeometry(2,96,96);
+const earthMat=new THREE.MeshPhongMaterial({color:0x0b1d3a,emissive:0x030a18,shininess:14,specular:0x2a5cff});
+const earth=new THREE.Mesh(earthGeo,earthMat);
+group.add(earth);
+new THREE.TextureLoader().load(
+  "https://cdn.jsdelivr.net/npm/three-globe/example/img/earth-night.jpg",
+  t=>{ earth.material.map=t; earth.material.color.set(0xffffff); earth.material.needsUpdate=true; }
+);
+const wire=new THREE.Mesh(
+  new THREE.SphereGeometry(2.008,48,48),
+  new THREE.MeshBasicMaterial({color:0x2a5cff,wireframe:true,transparent:true,opacity:.08})
+);
+group.add(wire);
+scene.add(new THREE.AmbientLight(0x8899cc,1.3));
+const light=new THREE.DirectionalLight(0xffffff,1.4);
+light.position.set(5,3,5);
+scene.add(light);
+const rim=new THREE.PointLight(0x6d4aff,3,12);
+rim.position.set(-4,-2,3);
+scene.add(rim);
+
+const starPos=[];
+for(let i=0;i<1400;i++){
+  const r=18+Math.random()*35;
+  const t=Math.random()*Math.PI*2;
+  const p=Math.acos(2*Math.random()-1);
+  starPos.push(r*Math.sin(p)*Math.cos(t),r*Math.cos(p),r*Math.sin(p)*Math.sin(t));
+}
+const starGeo=new THREE.BufferGeometry();
+starGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPos,3));
+scene.add(new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xffffff,size:.035,transparent:true,opacity:.65})));
+
+function countryCenter(feature){
+  const coords=[];
+  const walk=a=>{
+    if(typeof a[0]==='number')coords.push(a);
+    else a.forEach(walk);
+  };
+  if(!feature.geometry)return null;
+  walk(feature.geometry.coordinates);
+  let x=0,y=0,z=0;
+  coords.forEach(([lon,lat])=>{
+    const p=lat*Math.PI/180,l=lon*Math.PI/180;
+    x+=Math.cos(p)*Math.cos(l);
+    y+=Math.cos(p)*Math.sin(l);
+    z+=Math.sin(p);
+  });
+  const n=coords.length;
+  if(!n)return null;
+  const r=Math.sqrt(x*x+y*y+z*z);
+  return {lat:Math.asin(z/r)*180/Math.PI,lng:Math.atan2(y,x)*180/Math.PI};
+}
+
+function addCountryLabel(name,code,ll){
+  const c=document.createElement('canvas');
+  c.width=256;c.height=64;
+  const ctx=c.getContext('2d');
+  ctx.font='bold 24px Arial';
+  ctx.fillStyle='rgba(255,255,255,0.85)';
+  ctx.textAlign='center';
+  ctx.fillText(name,128,38);
+  const tex=new THREE.CanvasTexture(c);
+  const mat=new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false});
+  const sp=new THREE.Sprite(mat);
+  sp.position.copy(latLonToVec(ll.lat,ll.lng,2.085));
+  sp.scale.set(0.62,0.155,1);
+  sp.userData={code,name};
+  labelsGroup.add(sp);
+  labelSprites.push(sp);
+}
+
+async function drawCountries(){
+  try{
+    const topo=await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json').then(r=>r.json());
+    const geo=topojson.feature(topo,topo.objects.countries);
+    const mat=new THREE.LineBasicMaterial({color:0x5a8cff,transparent:true,opacity:0.55});
+    geo.features.forEach(f=>{
+      if(!f.geometry)return;
+      const polys=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;
+      polys.forEach(poly=>{
+        poly.forEach(ring=>{
+          const pts=[];
+          let prev=null;
+          ring.forEach(([lon,lat])=>{
+            if(prev!==null&&Math.abs(lon-prev)>180)return;
+            prev=lon;
+            pts.push(latLonToVec(lat,lon,2.012));
+          });
+          if(pts.length>2){
+            const g=new THREE.BufferGeometry().setFromPoints(pts);
+            group.add(new THREE.Line(g,mat));
+          }
+        });
+      });
+      const center=countryCenter(f);
+      if(center)addCountryLabel(f.properties.name,f.properties.iso_a2,center);
+    });
+  }catch(e){}
+}
+drawCountries();
+
+function latLonToVec(lat,lon,r){
+  const phi=(90-lat)*Math.PI/180;
+  const theta=(lon+180)*Math.PI/180;
+  return new THREE.Vector3(
+    -r*Math.sin(phi)*Math.cos(theta),
+    r*Math.cos(phi),
+    r*Math.sin(phi)*Math.sin(theta)
+  );
+}
+
+fetch('https://de1.api.radio-browser.info/json/stations/search?has_geo_info=true&hidebroken=true&limit=3000&order=clickcount&reverse=true')
+.then(r=>r.json())
+.then(data=>{
+  const pos=[];
+  data.forEach(s=>{
+    if(s.geo_lat && s.geo_long){
+      const v=latLonToVec(Number(s.geo_lat),Number(s.geo_long),2.03);
+      pos.push(v.x,v.y,v.z);
+    }
+  });
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  group.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xb58cff,size:.022,transparent:true,opacity:.9})));
+})
+.catch(()=>{});
+
+let spinning=false;
+let dragging=false,lastX=0,lastY=0,move=0;
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault();
+  zoom(e.deltaY>0?0.45:-0.45);
+},{passive:false});
+let pinchStart=0;
+canvas.addEventListener('touchstart',e=>{
+  if(e.touches.length===2){
+    pinchStart=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+  }
+},{passive:true});
+canvas.addEventListener('touchmove',e=>{
+  if(e.touches.length===2&&pinchStart>0){
+    e.preventDefault();
+    const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+    camera.position.z=Math.max(4.2,Math.min(9.5,camera.position.z*(pinchStart/d)));
+    pinchStart=d;
+  }
+},{passive:false});
+canvas.addEventListener('pointerdown',e=>{
+  dragging=true;lastX=e.clientX;lastY=e.clientY;move=0;
+  spinning=false;updateSpin();
+});
+canvas.addEventListener('pointermove',e=>{
+  if(!dragging)return;
+  const dx=e.clientX-lastX,dy=e.clientY-lastY;
+  lastX=e.clientX;lastY=e.clientY;move+=Math.abs(dx)+Math.abs(dy);
+  group.rotation.y+=dx*.005;
+  group.rotation.x=Math.max(-1.1,Math.min(1.1,group.rotation.x+dy*.005));
+});
+canvas.addEventListener('pointerup',e=>{
+  dragging=false;
+  const threshold=e.pointerType==='touch'?18:8;
+  if(move<threshold)pick(e);
+});
+canvas.addEventListener('pointercancel',()=>{dragging=false});
+
+if(typeof window.playStation!=='function'){
+  window.playStation=function(url,name){
+    if(window.AndroidBridge&&AndroidBridge.play)AndroidBridge.play(url,name||'NOIRÉ RADIO');
+  };
+}
+(function(){
+  const hud=document.createElement('div');
+  hud.id='dbgHud';
+  hud.style.cssText='position:fixed;left:8px;right:8px;top:84px;z-index:9999;background:rgba(0,0,0,.82);color:#7CFC9A;font:11px monospace;padding:6px 8px;border-radius:8px;pointer-events:none;white-space:pre-wrap;max-height:30vh;overflow:hidden';
+  document.body.appendChild(hud);
+  const lines=[];
+  window.dbg=function(m){lines.push(m);if(lines.length>7)lines.shift();hud.textContent=lines.join('\n');};
+  dbg('HUD aktivan');
+  window.addEventListener('error',e=>dbg('ERR: '+e.message+' @'+e.lineno));
+  window.addEventListener('unhandledrejection',e=>dbg('REJ: '+((e.reason&&e.reason.message)||e.reason)));
+  window.addEventListener('pointerup',e=>{
+    const t=e.target;
+    dbg('up '+e.pointerType+' target='+t.tagName+(t.id?'#'+t.id:'')+' isCanvas='+(t===canvas)+' isRenderer='+(t===renderer.domElement)+' move='+Math.round(move));
+  },true);
+  const _pick=pick;
+  pick=function(e){
+    dbg('pick() poziv');
+    try{_pick(e);dbg('pick() zavrsen');}
+    catch(err){dbg('pick GRESKA: '+err.message);}
+  };
+})();
+
+const ray=new THREE.Raycaster();
+const mouse=new THREE.Vector2();
+const markers=[];
+
+function pick(e){
+  const r=canvas.getBoundingClientRect();
+  mouse.x=((e.clientX-r.left)/r.width)*2-1;
+  mouse.y=-((e.clientY-r.top)/r.height)*2+1;
+  ray.setFromCamera(mouse,camera);
+  const markerHit=ray.intersectObjects(markers)[0];
+  if(markerHit){
+    const st=markerHit.object.userData||{};
+    if(st.url)playStation(st.url,st.name,st.country,st.favicon);
+    return;
+  }
+  const labelHit=labelsGroup.visible?ray.intersectObjects(labelSprites)[0]:null;
+  if(labelHit){
+    const d=labelHit.object.userData;
+    labelSprites.forEach(sp=>sp.material.color.set(0xffffff));
+    labelHit.object.material.color.set(0xb58cff);
+    if(d.code)loadCountry(d.code,d.name);
+    return;
+  }
+  const hit=ray.intersectObject(earth)[0];
+  if(!hit)return;
+  const local=earth.worldToLocal(hit.point.clone());
+  const lat=90-Math.acos(Math.max(-1,Math.min(1,local.y/2)))*180/Math.PI;
+  let lon=Math.atan2(local.z,-local.x)*180/Math.PI-180;
+  if(lon<-180)lon+=360;
+  if(lon>180)lon-=360;
+  if(typeof selectPoint==='function')selectPoint(lat,lon);
+  loadStations(lat,lon);
+}
+
+function loading(on){
+  document.getElementById('loading').style.display=on?'block':'none';
+  document.getElementById('hint').style.opacity=on?0:1;
+}
+
+async function loadStations(lat,lon){
+  loading(true);
+  closePanel();
+  const servers=[
+    'https://de1.api.radio-browser.info',
+    'https://fi1.api.radio-browser.info',
+    'https://at1.api.radio-browser.info'
+  ];
+  for(const s of servers){
+    try{
+      const url=s+'/json/stations/search?geo_lat='+lat+'&geo_long='+lon+'&geo_distance=100000&hidebroken=true&order=clickcount&reverse=true&limit=50';
+      const res=await fetch(url);
+      if(!res.ok)continue;
+      const data=await res.json();
+      if(data.length){
+        showStations(data,lat,lon);
+        loading(false);
+        return;
+      }
+    }catch(e){}
+  }
+  loading(false);
+  showEmpty(lat,lon);
+}
+
+function esc(v){
+  return String(v||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function showStations(data,lat,lon){
+  document.getElementById('place').textContent=data.length+' STANICA · '+lat.toFixed(1)+'°, '+lon.toFixed(1)+'°';
+  const list=document.getElementById('list');
+  list.innerHTML='';
+  data.forEach(s=>{
+    const row=document.createElement('div');
+    row.className='station';
+    const icon=s.favicon?'<img src="'+esc(s.favicon)+'" onerror="this.style.display=\'none\'">':'<div class="dot"></div>';
+    const url=s.url_resolved||s.url||'';
+    row.dataset.url=url;
+    row.innerHTML=icon+'<div class="meta"><div class="name">'+esc(s.name)+'</div><div class="sub">'+esc(s.country||'')+' · '+esc(s.codec||'')+(s.bitrate?' · '+s.bitrate+' kbps':'')+'</div></div><button class="fav">'+(isFav(url)?'★':'☆')+'</button><button class="play">PLAY</button>';
+    const favBtn=row.querySelector('.fav');
+    const btn=row.querySelector('.play');
+    if(isFav(url))favBtn.classList.add('on');
+    favBtn.onclick=e=>{e.stopPropagation();toggleFav(s,favBtn)};
+    btn.onclick=()=>{
+      if(!url)return;
+      btn.textContent='PLAYING';
+      if(window.AndroidBridge)AndroidBridge.play(url,s.name||'NOIRÉ RADIO');
+    };
+    list.appendChild(row);
+  });
+  document.getElementById('panel').classList.add('open');
+  document.getElementById('hint').style.opacity=0;
+}
+
+function showEmpty(lat,lon){
+  document.getElementById('place').textContent='NEMA STANICA U OVOM KRAJU';
+  const list=document.getElementById('list');
+  list.innerHTML='<div style="padding:30px;text-align:center;color:#958fa5;font-size:13px">Probaj drugi deo globusa.</div>';
+  document.getElementById('panel').classList.add('open');
+}
+
+async function loadCountry(code,name){
+  if(!code||code==='-99')return;
+  loading(true);
+  let data=[];
+  try{
+    data=await fetch('https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/'+code+'?hidebroken=true&order=clickcount&reverse=true&limit=90').then(r=>r.json());
+  }catch(e){}
+  loading(false);
+  showStations(data,name.toUpperCase()+' · '+data.length+' STANICA');
+}
+let selectedPoint=null;
+function zoom(d){
+  camera.position.z=Math.max(4.2,Math.min(9.5,camera.position.z+d));
+}
+function resetZoom(){
+  camera.position.z=6.4;
+}
+function recordingInfo(){
+  alert('Snimanje ekrana nije podržano u ovoj Android WebView aplikaciji.');
+}
+async function reverseCountry(lat,lng){
+  try{
+    const d=await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude='+lat+'&longitude='+lng+'&localityLanguage=sr').then(r=>r.json());
+    return d.countryName||d.countryCode||'';
+  }catch(e){return '';}
+}
+async function selectPoint(lat,lng){
+  selectedPoint={lat,lng,country:'',name:''};
+  const info=document.getElementById('pointInfo');
+  info.style.display='block';
+  document.getElementById('pointCoords').textContent=lat.toFixed(4)+'°, '+lng.toFixed(4)+'°';
+  document.getElementById('pointCountry').textContent='Učitavanje zemlje...';
+  const country=await reverseCountry(lat,lng);
+  if(selectedPoint&&selectedPoint.lat===lat&&selectedPoint.lng===lng){
+    selectedPoint.country=country;
+    selectedPoint.name=country||'Tačka';
+    document.getElementById('pointCountry').textContent=country||'Nepoznata zemlja';
+  }
+}
+function savePoint(){
+  if(!selectedPoint)return;
+  const places=JSON.parse(localStorage.getItem('savedPlaces')||'[]');
+  places.unshift({lat:selectedPoint.lat,lng:selectedPoint.lng,country:selectedPoint.country||'',name:selectedPoint.name||'Tačka',time:Date.now()});
+  localStorage.setItem('savedPlaces',JSON.stringify(places.slice(0,100)));
+  document.getElementById('pointCountry').textContent='Sačuvano: '+(selectedPoint.country||'tačka');
+}
+function showSavedPlaces(){
+  const places=JSON.parse(localStorage.getItem('savedPlaces')||'[]');
+  if(!places.length){alert('Nema sačuvanih mesta.');return;}
+  alert(places.map((p,i)=>(i+1)+'. '+(p.country||p.name)+' — '+p.lat.toFixed(4)+', '+p.lng.toFixed(4)).join('\n'));
+}
+let selectedStation=null;
+let recTimer=null;
+let recStarted=0;
+function updateStationCard(){
+  if(!selectedStation)return;
+  document.getElementById('stationCard').style.display='block';
+  document.getElementById('scName').textContent=selectedStation.name||'Radio stanica';
+}
+function playSelected(){
+  if(!selectedStation)return;
+  audio.src=selectedStation.url;
+  audio.play().catch(()=>{});
+}
+function favSelected(){
+  if(!selectedStation)return;
+  if(window.AndroidBridge&&AndroidBridge.saveFavorite)
+    AndroidBridge.saveFavorite(selectedStation.name,selectedStation.url,selectedStation.country,selectedStation.favicon);
+  else if(window.Android&&Android.saveFavorite)
+    Android.saveFavorite(selectedStation.name,selectedStation.url,selectedStation.country,selectedStation.favicon);
+  document.getElementById('recStatus').textContent='Dodato u favorite';
+}
+async function recStart(){
+  if(!selectedStation){alert('Prvo izaberi stanicu.');return;}
+  const btn=document.getElementById('recStatus');
+  btn.textContent='Pokretanje...';
+  try{
+    const r=await fetch('http://127.0.0.1:5000/record/start',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({url:selectedStation.url,name:selectedStation.name})
+    });
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Greška');
+    recStarted=Date.now();
+    document.getElementById('recDot').style.display='inline-block';
+    document.getElementById('recStop').style.display='inline-block';
+    clearInterval(recTimer);
+    recTimer=setInterval(()=>{
+      const s=Math.floor((Date.now()-recStarted)/1000);
+      btn.textContent='REC '+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+    },500);
+  }catch(e){
+    btn.textContent='Greška: '+e.message;
+  }
+}
+async function recStop(){
+  try{
+    const r=await fetch('http://127.0.0.1:5000/record/stop',{method:'POST'});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Greška');
+    clearInterval(recTimer);
+    document.getElementById('recDot').style.display='none';
+    document.getElementById('recStop').style.display='none';
+    document.getElementById('recStatus').textContent='Sačuvano: '+(d.name||'snimak');
+  }catch(e){
+    document.getElementById('recStatus').textContent='Greška: '+e.message;
+  }
+}
+async function showRecordings(){
+  try{
+    const d=await fetch('http://127.0.0.1:5000/recordings').then(r=>r.json());
+    if(!d.length){alert('Nema snimaka.');return;}
+    alert(d.map(x=>x.name+' ('+Math.round(x.size/1024)+' KB)').join('\n'));
+  }catch(e){alert('Recorder nije pokrenut.');}
+}
+function closePanel(){
+  document.getElementById('panel').classList.remove('open');
+  document.getElementById('hint').style.opacity=1;
+}
+
+function androidFavs(){
+  if(!window.AndroidBridge)return [];
+  try{return JSON.parse(AndroidBridge.getFavorites()||'[]')}catch(e){return []}
+}
+function isFav(url){
+  if(!url)return false;
+  return androidFavs().some(x=>x.url===url);
+}
+function toggleFav(s,btn){
+  const url=s.url_resolved||s.url;
+  if(!url||!window.AndroidBridge)return;
+  const exists=isFav(url);
+  if(exists)AndroidBridge.removeFavorite(url);
+  else AndroidBridge.saveFavorite(s.name||'NOIRÉ RADIO',url,s.country||'',s.codec||'',Number(s.bitrate||0));
+  btn.textContent=exists?'☆':'★';
+  btn.classList.toggle('on',!exists);
+}
+function showFavorites(){
+  const data=androidFavs().map(x=>({name:x.name,country:x.country,codec:x.codec,bitrate:x.bitrate,url_resolved:x.url}));
+  showStations(data,'★ FAVORITES · '+data.length+' STANICA');
+}
+function closeGlobe(){
+  if(window.AndroidBridge)AndroidBridge.close();
+}
+
+function updateSpin(){
+  const b=document.getElementById('spin');
+  if(b)b.textContent=spinning?'❚❚':'▶';
+}
+function toggleSpin(){
+  spinning=!spinning;
+  updateSpin();
+}
+function animate(){
+  requestAnimationFrame(animate);
+  if(!dragging && spinning)group.rotation.y+=.0013;
+  labelsGroup.visible=camera.position.length()<4.8;
+  renderer.render(scene,camera);
+}
+animate();
+
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+setTimeout(()=>{
+  if(typeof window.playStation==='function'&&!window.__stationWrapped){
+    window.__stationWrapped=true;
+    const orig=window.playStation;
+    window.playStation=function(url,name,country,favicon){
+      selectedStation={url,name:name||'Radio',country:country||'',favicon:favicon||''};
+      updateStationCard();
+      return orig.apply(this,arguments);
+    };
+  }
+},0);
+
+
+</script>
+<div id="pointInfo">
+  <div id="pointCoords">—</div>
+  <div id="pointCountry">Klikni tačku na globusu</div>
+  <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+    <button onclick="savePoint()">SAČUVAJ MESTO</button>
+    <button onclick="showSavedPlaces()">SAČUVANA MESTA</button>
+    <button onclick="recordingInfo()">REC N/A</button>
+  </div>
+</div>
+<div id="zoomCtl">
+  <button onclick="zoom(-0.6)" title="Uvećaj">+</button>
+  <button onclick="zoom(0.6)" title="Umanji">−</button>
+  <button onclick="resetZoom()" title="Resetuj zoom">⟲</button>
+</div>
+<div id="stationCard">
+  <b id="scName">Izabrana stanica</b>
+  <div class="row">
+    <button onclick="playSelected()">▶ Play</button>
+    <button onclick="favSelected()">♥ Favorite</button>
+    <button onclick="recStart()">● REC</button>
+  </div>
+  <div style="margin-top:8px;color:#aab4d4"><span id="recDot"></span><span id="recStatus">Nije snimanje</span></div>
+  <div class="row" style="margin-top:6px">
+    <button id="recStop" onclick="recStop()" style="display:none">■ Stop REC</button>
+    <button onclick="showRecordings()">Snimci</button>
+  </div>
+</div>
+<div id="coordToast"></div>
+</body>
+</html>

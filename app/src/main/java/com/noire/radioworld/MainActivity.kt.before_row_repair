@@ -1,0 +1,287 @@
+package com.noire.radioworld
+
+import android.content.ComponentName
+import android.os.Bundle
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.noire.radioworld.player.RadioPlaybackService
+
+class MainActivity : ComponentActivity() {
+
+    private var controllerFuture:
+        com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val sessionToken = SessionToken(
+            this,
+            ComponentName(this, RadioPlaybackService::class.java)
+        )
+
+        val future = MediaController.Builder(this, sessionToken)
+            .buildAsync()
+
+        controllerFuture = future
+
+        setContent {
+            var player by remember { mutableStateOf<Player?>(null) }
+            var connectionError by remember { mutableStateOf(false) }
+
+            DisposableEffect(future) {
+                future.addListener({
+                    try {
+                        player = future.get()
+                    } catch (_: Exception) {
+                        connectionError = true
+                    }
+                }, mainExecutor)
+
+                onDispose { }
+            }
+
+            RadioWorldScreen(
+                player = player,
+                connectionError = connectionError
+            )
+        }
+    }
+
+    override fun onDestroy() {
+        controllerFuture?.let {
+            MediaController.releaseFuture(it)
+        }
+        controllerFuture = null
+        super.onDestroy()
+    }
+}
+
+@Composable
+private fun RadioWorldScreen(
+    player: Player?,
+    connectionError: Boolean
+) {
+    val context = LocalContext.current
+    val preferences = remember {
+        context.getSharedPreferences("noire_radio", android.content.Context.MODE_PRIVATE)
+    }
+    var url by remember {
+        mutableStateOf(preferences.getString("last_radio_url", "") ?: "")
+    }
+    var playing by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("CONNECTING TO RADIO SERVICE") }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                playing = isPlaying
+                status = if (isPlaying) "PLAYING" else "NOT PLAYING"
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                status = when (state) {
+                    Player.STATE_BUFFERING -> "BUFFERING..."
+                    Player.STATE_READY ->
+                        if (player?.isPlaying == true) "PLAYING" else "READY"
+                    Player.STATE_ENDED -> "STREAM ENDED"
+                    Player.STATE_IDLE -> "READY TO PLAY"
+                    else -> status
+                }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                playing = false
+                status = "ERROR: ${error.errorCodeName}"
+            }
+        }
+
+        player?.addListener(listener)
+
+        onDispose {
+            player?.removeListener(listener)
+        }
+    }
+
+    val background = Brush.verticalGradient(
+        listOf(
+            Color(0xFF101020),
+            Color(0xFF080810),
+            Color(0xFF050509)
+        )
+    )
+
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Color(0xFFB58CFF),
+            onPrimary = Color.White,
+            secondary = Color(0xFFE0C8FF),
+            background = Color(0xFF080810),
+            surface = Color(0xFF191626),
+            onSurface = Color.White
+        )
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = Color(0xFF080810)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(background)
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    "NOIRÉ",
+                    color = Color(0xFFB58CFF),
+                    fontSize = 42.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    "RADIO WORLD",
+                    color = Color.White,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Spacer(Modifier.height(36.dp))
+
+                Text(
+                    when {
+                        connectionError -> "SERVICE CONNECTION ERROR"
+                        player == null -> "CONNECTING..."
+                        else -> status
+                    },
+                    color = Color(0xFFB58CFF)
+                )
+
+                Spacer(Modifier.height(20.dp))
+
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = {
+                        url = it
+                        preferences.edit().putString("last_radio_url", it).apply()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Radio stream URL") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        color = Color.White,
+                        fontSize = 16.sp
+                    ),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedContainerColor = Color(0xFF191626),
+                        unfocusedContainerColor = Color(0xFF191626),
+                        focusedBorderColor = Color(0xFFB58CFF),
+                        unfocusedBorderColor = Color(0xFF777080),
+                        focusedLabelColor = Color(0xFFB58CFF),
+                        unfocusedLabelColor = Color.LightGray,
+                        cursorColor = Color(0xFFB58CFF)
+                    )
+                )
+
+                Spacer(Modifier.height(24.dp))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            val stream = url.trim()
+                            if (stream.startsWith("https://") ||
+                                stream.startsWith("http://")
+                            ) {
+                                player?.apply {
+                                    val currentUrl = currentMediaItem
+                                        ?.localConfiguration?.uri?.toString()
+
+                                    if (currentUrl != stream) {
+                                        setMediaItem(
+                                            MediaItem.Builder()
+                                                .setUri(stream)
+                                                .setMediaMetadata(
+                                                    MediaMetadata.Builder()
+                                                        .setTitle("NOIRÉ RADIO WORLD")
+                                                        .setStation("NOIRÉ RADIO WORLD")
+                                                        .build()
+                                                )
+                                                .build()
+                                        )
+                                        prepare()
+                                    }
+
+                                    play()
+                                }
+                                status = "CONNECTING..."
+                            } else {
+                                status = "INVALID STREAM URL"
+                            }
+                        },
+                        enabled = player != null &&
+                            !playing &&
+                            url.isNotBlank()
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF8B5CF6),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("PLAY")
+                    }
+
+                    Button(
+                        onClick = {
+                            player?.pause()
+                        },
+                        enabled = player != null && playing
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF383044),
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("PAUSE")
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            player?.stop()
+                            playing = false
+                            status = "STOPPED"
+                        },
+                        enabled = player != null
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Text("STOP")
+                    }
+                }
+            }
+        }
+    }
+}

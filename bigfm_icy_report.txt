@@ -1,0 +1,10 @@
+=== NOIRE RADIO WORLD / BIGFM ICY TEST ===
+START: 2026-12-25T03:25:58.100319
+HTTP STATUS: 200
+FINAL URL: https://audiotainment-sw.streamabc.net/atsw-bigfm-mp3-128-9761644?sABC=6o2qq436%230%23qp224291qq4n15o6861861sr3438s20n%23cevingr&aw_0_1st.playerid=private&amsparams=playerid:private;skey:1798165558
+ICY INTERVAL: 8192
+ICY NAME: bigFM Deutschlands biggste Beats
+BLOK 1: bigFM Deutschlands biggste Beats
+VREMENSKI LIMIT DOSTIGNUT
+UKUPNO PROMENA: 1
+=== TEST ZAVRŠEN ===
