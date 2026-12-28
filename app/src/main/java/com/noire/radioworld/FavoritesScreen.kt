@@ -1,5 +1,7 @@
 package com.noire.radioworld
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import radio.icons.StationLogo
 
@@ -26,8 +28,19 @@ fun FavoritesScreen(
     stations: List<SavedStation>,
     onPlay: (SavedStation) -> Unit,
     onDelete: (String) -> Unit,
+    onImport: (List<SavedStation>) -> Unit,
     onClose: () -> Unit
 ) {
+    val context = LocalContext.current
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) FavoriteTransfer.write(context, uri, stations)
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val imported = FavoriteTransfer.read(context, uri)
+            if (imported.isNotEmpty()) onImport(imported)
+        }
+    }
     Column(
         Modifier
             .fillMaxSize()
@@ -42,6 +55,12 @@ fun FavoritesScreen(
                 fontSize = 18.sp
             )
             Spacer(Modifier.weight(1f))
+            TextButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
+                Text("UVOZ", color = Color(0xFFB58CFF))
+            }
+            TextButton(onClick = { exportLauncher.launch("noire-favorites.json") }) {
+                Text("IZVOZ", color = Color(0xFF34D399))
+            }
             TextButton(onClick = onClose) {
                 Text("ZATVORI", color = Color(0xFF9AA4B2))
             }

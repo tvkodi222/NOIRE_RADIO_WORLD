@@ -765,6 +765,11 @@ OutlinedTextField(
                             favoritesOpen = false; playStream(st.url)
                         },
                         onDelete = { favorites = FavoriteStore.remove(context, it) },
+                        onImport = { incoming ->
+                            var merged = favorites
+                            incoming.forEach { merged = FavoriteStore.upsert(context, it) }
+                            favorites = merged
+                        },
                         onClose = { favoritesOpen = false })
                 }
             }
