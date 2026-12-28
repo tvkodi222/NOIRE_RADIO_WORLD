@@ -10,3 +10,12 @@ BACKUP_*/
 ARTIFACTS_*/
 INSTALLED_ORIGINAL.apk
 build_error.txt
+appdata_*.tar
+*.tar
+keystore.properties
+
+backup/
+*.bak*
+*_radna_verzija.kt
+
+*.zip

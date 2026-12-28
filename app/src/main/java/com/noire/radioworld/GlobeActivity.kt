@@ -39,12 +39,19 @@ class GlobeActivity : ComponentActivity() {
         }, mainExecutor)
 
         webView = WebView(this).apply {
+            addJavascriptInterface(RecBridge(this@GlobeActivity), "RecBridge")
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.allowFileAccess = true
             settings.mediaPlaybackRequiresUserGesture = false
             settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
             clearCache(true)
+            webChromeClient = object : android.webkit.WebChromeClient() {
+                override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                    android.util.Log.e("GLOBEJS", m.message() + " @ line " + m.lineNumber())
+                    return true
+                }
+            }
             webViewClient = WebViewClient()
             addJavascriptInterface(Bridge(), "AndroidBridge")
             loadUrl("file:///android_asset/globe.html")
@@ -175,4 +182,34 @@ class GlobeActivity : ComponentActivity() {
         controllerFuture = null
         super.onDestroy()
     }
+}
+
+
+class RecBridge(private val ctx: android.content.Context) {
+    private var rec: StreamRecorder? = null
+
+    @android.webkit.JavascriptInterface
+    fun recStart(url: String, name: String): String = try {
+        val r = rec ?: StreamRecorder(ctx).also { rec = it }
+        val n = r.start(url, name)
+        if (n != null) "{\"ok\":true,\"name\":\"$n\"}" else "{\"error\":\"${r.lastError ?: "snimanje nije počelo"}\"}"
+    } catch (e: Exception) {
+        "{\"error\":\"${e.message ?: "greška"}\"}"
+    }
+
+    @android.webkit.JavascriptInterface
+    fun recStop(): String = try {
+        val n = rec?.stop()
+        rec = null
+        "{\"name\":\"${n ?: "snimak"}\"}"
+    } catch (e: Exception) {
+        "{\"error\":\"${e.message ?: "greška"}\"}"
+    }
+
+    @android.webkit.JavascriptInterface
+    fun recordings(): String = try {
+        val dir = java.io.File(ctx.getExternalFilesDir(null), "recordings")
+        val arr = (dir.listFiles() ?: emptyArray()).sortedByDescending { it.lastModified() }
+        arr.joinToString(",", "[", "]") { "{\"name\":\"${it.name}\",\"size\":${it.length()}}" }
+    } catch (e: Exception) { "[]" }
 }

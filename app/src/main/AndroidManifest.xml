@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:name=".NoireApp"
         android:usesCleartextTraffic="true"
         android:allowBackup="true"
         android:label="NOIRÉ RADIO WORLD"
@@ -25,8 +28,11 @@
         <service
             android:name=".player.RadioPlaybackService"
             android:exported="true"
+            android:label="NOIRÉ RADIO WORLD"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
@@ -34,5 +40,8 @@
             android:name=".GlobeActivity"
             android:exported="false" />
 
+            <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
     </application>
 </manifest>
