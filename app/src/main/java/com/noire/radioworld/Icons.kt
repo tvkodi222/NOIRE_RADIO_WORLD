@@ -10,7 +10,7 @@ object Icons {
     fun get(ctx: Context): IconResolver =
         instance ?: synchronized(this) {
             instance ?: IconResolver(
-                cache = IconCache(File(ctx.applicationContext.cacheDir, "station_icons"))
+                cache = IconCache(File(ctx.applicationContext.cacheDir, "station_icons"), assets = ctx.applicationContext.assets)
             ).also { instance = it }
         }
 }

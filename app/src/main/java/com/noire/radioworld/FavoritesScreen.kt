@@ -29,6 +29,7 @@ fun FavoritesScreen(
     onPlay: (SavedStation) -> Unit,
     onDelete: (String) -> Unit,
     onImport: (List<SavedStation>) -> Unit,
+    onMove: (Int, Int) -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -70,7 +71,7 @@ fun FavoritesScreen(
             Text("Nema sačuvanih stanica.", color = Color(0xFF9AA4B2))
         }
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            stations.forEach { st ->
+            stations.forEachIndexed { index, st ->
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -80,7 +81,7 @@ fun FavoritesScreen(
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    StationLogo(name = st.title(), streamUrl = st.url, resolver = Icons.get(LocalContext.current))
+                    StationLogo(name = st.title(), streamUrl = st.url, resolver = Icons.get(LocalContext.current), country = st.country)
                     Column(Modifier.weight(1f)) {
                         Text(
                             st.title(),
@@ -94,6 +95,18 @@ fun FavoritesScreen(
                             color = Color(0xFF9AA4B2)
                         )
                     }
+                    Text(
+                        "\u2191",
+                        color = if (index > 0) Color(0xFFB58CFF) else Color(0xFF3A3550),
+                        fontSize = 20.sp,
+                        modifier = Modifier.clickable(enabled = index > 0) { onMove(index, index - 1) }
+                    )
+                    Text(
+                        "\u2193",
+                        color = if (index < stations.lastIndex) Color(0xFFB58CFF) else Color(0xFF3A3550),
+                        fontSize = 20.sp,
+                        modifier = Modifier.clickable(enabled = index < stations.lastIndex) { onMove(index, index + 1) }
+                    )
                     Text(
                         "\u2715",
                         color = Color(0xFF9AA4B2),

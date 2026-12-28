@@ -546,7 +546,7 @@ OutlinedTextField(
                         }.padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        StationLogo(name = station.title(), streamUrl = station.url, resolver = Icons.get(context))
+                        StationLogo(name = station.title(), streamUrl = station.url, resolver = Icons.get(context), country = station.country)
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(station.title(), maxLines = 1)
@@ -769,6 +769,14 @@ OutlinedTextField(
                             var merged = favorites
                             incoming.forEach { merged = FavoriteStore.upsert(context, it) }
                             favorites = merged
+                        },
+                        onMove = { from, to ->
+                            val list = favorites.toMutableList()
+                            if (from in list.indices && to in list.indices) {
+                                list.add(to, list.removeAt(from))
+                                favorites = list
+                                FavoriteStore.save(context, favorites)
+                            }
                         },
                         onClose = { favoritesOpen = false })
                 }

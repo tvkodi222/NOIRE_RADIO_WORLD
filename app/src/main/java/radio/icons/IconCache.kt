@@ -1,5 +1,6 @@
 package radio.icons
 
+import android.content.res.AssetManager
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
@@ -14,6 +15,7 @@ class IconCache(
     private val dir: File,
     private val now: () -> Long = System::currentTimeMillis,
     private val maxMemoryEntries: Int = 200,
+    private val assets: AssetManager? = null,
 ) {
     private data class Entry(val icon: StationIcon?, val expiresAt: Long)
 
@@ -62,14 +64,41 @@ class IconCache(
     }
 
     private fun readDisk(host: String): Entry? {
-        val lines = try { file(host, "meta").readLines() } catch (_: IOException) { return null }
+        val lines = readMeta(host) ?: return null
         val expiresAt = lines.getOrNull(0)?.toLongOrNull()?.takeIf { it > now() } ?: return null
         if (lines.size == 1) return Entry(null, expiresAt)
-        val image = file(host, "img")
-        if (lines.size < 5 || !image.isFile) return null
+        val image = ensureImage(host)
+        if (lines.size < 5 || image == null) return null
         val source = IconSource.values().firstOrNull { it.name == lines[1] } ?: return null
         val size = lines[2].toIntOrNull() ?: return null
         return Entry(StationIcon(lines[4], source, size, lines[3].toBoolean(), image), expiresAt)
+    }
+
+    private fun readMeta(host: String): List<String>? {
+        val f = file(host, "meta")
+        val a = assets
+        if (a != null) {
+            runCatching {
+                a.open("station_icons/${f.name}").bufferedReader().use { return it.readLines() }
+            }
+        }
+        return if (f.isFile) runCatching { f.readLines() }.getOrNull() else null
+    }
+
+    private fun ensureImage(host: String): File? {
+        val f = file(host, "img")
+        val a = assets
+        if (a != null) {
+            val copied = runCatching {
+                dir.mkdirs()
+                a.open("station_icons/${f.name}").use { input ->
+                    f.outputStream().use { input.copyTo(it) }
+                }
+                f
+            }.getOrNull()
+            if (copied != null) return copied
+        }
+        return if (f.isFile) f else null
     }
 
     private fun writeMeta(host: String, lines: List<String>) =

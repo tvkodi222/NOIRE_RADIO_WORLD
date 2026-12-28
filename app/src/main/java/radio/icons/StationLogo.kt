@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.decode.SvgDecoder
 import coil.request.ImageRequest
@@ -37,6 +38,7 @@ fun StationLogo(
     resolver: IconResolver,
     modifier: Modifier = Modifier,
     homepage: String? = null,
+    country: String = "",
     size: Dp = 48.dp,
 ) {
     val host = remember(streamUrl, homepage) { resolver.siteHost(streamUrl, homepage) }
@@ -61,9 +63,11 @@ fun StationLogo(
             contentAlignment = Alignment.Center,
         ) {
             if (!loaded) {
+                val flag = countryFlag(country)
                 Text(
-                    text = initials(name),
+                    text = flag ?: initials(name),
                     style = MaterialTheme.typography.titleMedium,
+                    fontSize = if (flag != null) (size.value * 0.45f).sp else MaterialTheme.typography.titleMedium.fontSize,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
             }

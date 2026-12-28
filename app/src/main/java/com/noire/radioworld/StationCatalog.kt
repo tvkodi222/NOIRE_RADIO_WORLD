@@ -19,21 +19,35 @@ object StationCatalog {
     data class Region(val label: String, val codes: List<String>, val limitPerCountry: Int)
 
     fun regions(): List<Region> = listOf(
-        Region("EX-YU", EX_YU, 50),
-        Region("EVROPA", EUROPE, 26),
-        Region("SVET", emptyList(), 1000)
+        Region("EX-YU", EX_YU, 170),
+        Region("EVROPA", EUROPE, 50),
+        Region("SVET", emptyList(), 3000)
     )
 
     suspend fun load(region: Region): List<SavedStation> = withContext(Dispatchers.IO) {
         val raw = if (region.codes.isEmpty()) {
-            get("$BASE/topclick?hidebroken=true&limit=${region.limitPerCountry}")
+            top(region.limitPerCountry)
         } else {
             region.codes.flatMap { byCountry(it, region.limitPerCountry) }
         }
-        raw.distinctBy { it.url }
+        raw.distinctBy { it.url }.sortedBy { it.country.ifBlank { "~" } }
     }
 
-    private fun byCountry(code: String, limit: Int): List<SavedStation> =        get("$BASE/bycountrycodeexact/$code?hidebroken=true&order=clickcount&reverse=true&limit=$limit")
+    private fun byCountry(code: String, limit: Int): List<SavedStation> =
+        get("$BASE/bycountrycodeexact/$code?hidebroken=true&order=clickcount&reverse=true&limit=$limit")
+
+    private fun top(limit: Int): List<SavedStation> {
+        val out = mutableListOf<SavedStation>()
+        var offset = 0
+        while (out.size < limit) {
+            val take = minOf(500, limit - out.size)
+            val page = get("$BASE/topclick?hidebroken=true&limit=$take&offset=$offset")
+            if (page.isEmpty()) break
+            out += page
+            offset += page.size
+        }
+        return out
+    }
 
     private fun get(url: String): List<SavedStation> = runCatching {
         val conn = URL(url).openConnection() as HttpURLConnection
