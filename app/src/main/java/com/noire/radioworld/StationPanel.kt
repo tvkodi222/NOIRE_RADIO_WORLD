@@ -3,6 +3,7 @@ package com.noire.radioworld
 import radio.icons.StationLogo
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,7 +34,8 @@ fun StationPanel(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 16.dp, bottom = 8.dp)
-            .background(Color(0xFF191626), RoundedCornerShape(18.dp))
+            .background(Color(0xFF0B1730), RoundedCornerShape(18.dp))
+            .border(1.dp, Color(0xFF22D3EE), RoundedCornerShape(18.dp))
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -58,7 +60,7 @@ fun StationPanel(
         }
         Text(
             text = if (isFav) "\u2665" else "\u2661",
-            color = Color(0xFFB58CFF),
+            color = Color(0xFF22D3EE),
             fontSize = 24.sp,
             modifier = Modifier.clickable(enabled = url.isNotBlank()) {
                 val next = if (isFav) favorites.filterNot { it.url == url }

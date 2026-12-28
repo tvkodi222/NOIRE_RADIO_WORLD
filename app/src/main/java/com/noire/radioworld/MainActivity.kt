@@ -297,25 +297,27 @@ private fun RadioWorldScreen(
 
     val background = Brush.verticalGradient(
         listOf(
-            Color(0xFF101020),
-            Color(0xFF080810),
-            Color(0xFF050509)
+            Color(0xFF0A1A3A),
+            Color(0xFF050B1A),
+            Color(0xFF030712)
         )
     )
 
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Color(0xFFB58CFF),
-            onPrimary = Color.White,
-            secondary = Color(0xFFE0C8FF),
-            background = Color(0xFF080810),
-            surface = Color(0xFF191626),
-            onSurface = Color.White
-        )
+            primary = Color(0xFF22D3EE),
+            onPrimary = Color(0xFF050B1A),
+            secondary = Color(0xFF8B5CF6),
+            background = Color(0xFF050B1A),
+            surface = Color(0xFF0B1730),
+            onSurface = Color.White,
+ outline = Color(0xFF1E4A7A)
+ ),
+ shapes = androidx.compose.material3.Shapes(extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(14.dp), small = androidx.compose.foundation.shape.RoundedCornerShape(14.dp), medium = androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = Color(0xFF080810)
+            color = Color(0xFF050B1A)
         ) {
             // NOIRE_FAVORITES_UI
             var favorites by remember {
@@ -340,7 +342,7 @@ private fun RadioWorldScreen(
             ) {
                 Text(
                     "NOIRÉ",
-                    color = Color(0xFFB58CFF),
+                    color = Color(0xFF22D3EE),
                     fontSize = 42.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -356,7 +358,7 @@ private fun RadioWorldScreen(
 
                 Text(
                     "NOW PLAYING",
-                    color = Color(0xFFB58CFF),
+                    color = Color(0xFF22D3EE),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -376,7 +378,7 @@ private fun RadioWorldScreen(
                         player == null -> "CONNECTING..."
                         else -> status
                     },
-                    color = Color(0xFFB58CFF)
+                    color = Color(0xFF22D3EE)
                 )
 
                 Spacer(Modifier.height(20.dp))
@@ -398,13 +400,13 @@ private fun RadioWorldScreen(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White,
                         unfocusedTextColor = Color.White,
-                        focusedContainerColor = Color(0xFF191626),
-                        unfocusedContainerColor = Color(0xFF191626),
-                        focusedBorderColor = Color(0xFFB58CFF),
-                        unfocusedBorderColor = Color(0xFF777080),
-                        focusedLabelColor = Color(0xFFB58CFF),
+                        focusedContainerColor = Color(0xFF0B1730),
+                        unfocusedContainerColor = Color(0xFF0B1730),
+                        focusedBorderColor = Color(0xFF22D3EE),
+                        unfocusedBorderColor = Color(0xFF1E4A7A),
+                        focusedLabelColor = Color(0xFF22D3EE),
                         unfocusedLabelColor = Color.LightGray,
-                        cursorColor = Color(0xFFB58CFF)
+                        cursorColor = Color(0xFF22D3EE)
                     )
                 )
 
@@ -414,9 +416,9 @@ private fun RadioWorldScreen(
                             android.content.Intent(context, GlobeActivity::class.java)
                         )
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF0EA5E9), Color(0xFF2F6BFF), Color(0xFF8B5CF6))), RoundedCornerShape(50)),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF2A5CFF),
+                        containerColor = Color.Transparent,
                         contentColor = Color.White
                     )
                 ) {
