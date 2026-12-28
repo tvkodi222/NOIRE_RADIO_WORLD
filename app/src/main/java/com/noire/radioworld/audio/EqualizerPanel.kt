@@ -1,5 +1,10 @@
 package com.noire.radioworld.audio
 
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.*
+
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -180,30 +185,48 @@ fun EqualizerPanel(onClose: () -> Unit) {
             }
         }
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(
-                onClick = { showAutoEq = true },
-                modifier = Modifier.weight(1f)
-            ) { Text("AUTOEQ", color = Accent) }
-            OutlinedButton(
-                onClick = { applyGenre("Flat", EqPresets.genres.first().second) },
-                modifier = Modifier.weight(1f)
-            ) { Text("FLAT", color = Accent) }
-            OutlinedButton(
-                onClick = {
-                    for (i in 0 until 10) {
-                        gains[i] = 0f
-                        AudioEffects.setBand(i, 0f)
-                        EqStore.saveBand(ctx, i, 0f)
+        var eqSelected by remember { mutableStateOf(0) }
+        val eqFocus = remember { FocusRequester() }
+        val eqActions: List<() -> Unit> = listOf(
+            { showAutoEq = true },
+            { applyGenre("Flat", EqPresets.genres.first().second) },
+            {
+                for (i in 0 until 10) {
+                    gains[i] = 0f
+                    AudioEffects.setBand(i, 0f)
+                    EqStore.saveBand(ctx, i, 0f)
+                }
+                preamp = 0f
+                AudioEffects.setPreamp(0f)
+                EqStore.savePreamp(ctx, 0f)
+                activePreset = ""
+                EqStore.savePreset(ctx, "")
+            }
+        )
+        Row(
+            Modifier.fillMaxWidth()
+                .focusRequester(eqFocus)
+                .focusable()
+                .onPreviewKeyEvent { e ->
+                    when (e.key) {
+                        Key.DirectionDown, Key.DirectionRight -> { if (eqSelected < 2) eqSelected++; true }
+                        Key.DirectionUp, Key.DirectionLeft -> { if (eqSelected > 0) eqSelected--; true }
+                        Key.DirectionCenter, Key.Enter -> { eqActions[eqSelected](); true }
+                        else -> false
                     }
-                    preamp = 0f
-                    AudioEffects.setPreamp(0f)
-                    EqStore.savePreamp(ctx, 0f)
-                    activePreset = ""
-                    EqStore.savePreset(ctx, "")
                 },
-                modifier = Modifier.weight(1f)
-            ) { Text("RESET", color = Accent) }
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            listOf("AUTOEQ", "FLAT", "RESET").forEachIndexed { i, label ->
+                OutlinedButton(
+                    onClick = { eqActions[i]() },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (i == eqSelected) Color(0xFFFFD54A) else Color.Transparent
+                    )
+                ) { Text(label, color = if (i == eqSelected) Color(0xFF1A1A1A) else Accent) }
+            }
         }
+        LaunchedEffect(Unit) { eqFocus.requestFocus() }
     }
 }

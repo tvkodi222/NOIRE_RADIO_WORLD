@@ -117,8 +117,8 @@ object AudioEffects {
                 }
                 val peak = gains.maxOrNull() ?: 0f
                 val headroom = if (peak > 0f) -peak else 0f
-                val totalDb = (preampDb + headroom).coerceIn(-24f, 0f)
-                dp.setInputGainAllChannelsTo(10f.pow(totalDb / 20f))
+                val totalDb = (preampDb + headroom).coerceIn(-24f, 12f)
+                dp.setInputGainAllChannelsTo(totalDb)
             }
         }
         legacyEq?.let { eq ->

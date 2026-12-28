@@ -6,6 +6,20 @@ import androidx.compose.ui.platform.LocalContext
 import radio.icons.StationLogo
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -42,11 +56,28 @@ fun FavoritesScreen(
             if (imported.isNotEmpty()) onImport(imported)
         }
     }
+    val scope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
+    val density = LocalDensity.current
+    val selected = remember { mutableStateOf(0) }
+    val rowPx = with(density) { 74.dp.toPx() }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(stations.size) { if (selected.value > stations.lastIndex) selected.value = stations.lastIndex.coerceAtLeast(0) }
     Column(
         Modifier
             .fillMaxSize()
             .background(Color(0xFF080810))
             .padding(20.dp)
+            .focusRequester(focus)
+            .focusable()
+            .onPreviewKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) false else when (e.key) {
+                    Key.DirectionUp -> { if (selected.value > 0) selected.value--; scope.launch { scrollState.animateScrollTo((selected.value * rowPx).toInt()) }; true }
+                    Key.DirectionDown -> { if (selected.value < stations.lastIndex) selected.value++; scope.launch { scrollState.animateScrollTo((selected.value * rowPx).toInt()) }; true }
+                    else -> false
+                }
+            }
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -70,13 +101,13 @@ fun FavoritesScreen(
             Spacer(Modifier.height(24.dp))
             Text("Nema sačuvanih stanica.", color = Color(0xFF9AA4B2))
         }
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column(Modifier.verticalScroll(scrollState)) {
             stations.forEachIndexed { index, st ->
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
-                        .background(Color(0xFF191626), RoundedCornerShape(14.dp))
+                        .background(Color(0xFFFFD54A), RoundedCornerShape(14.dp))
                         .clickable { onPlay(st) }
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -85,14 +116,14 @@ fun FavoritesScreen(
                     Column(Modifier.weight(1f)) {
                         Text(
                             st.title(),
-                            color = Color.White,
+                            color = if (index == selected.value) Color(0xFF000000) else Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             st.quality(),
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF9AA4B2)
+                            color = if (index == selected.value) Color(0xFF3A2E00) else Color(0xFF9AA4B2)
                         )
                     }
                     Text(

@@ -4,7 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -40,7 +46,14 @@ fun AutoEqScreen(onClose: () -> Unit) {
         else entries.filter { it.name.contains(query.trim(), true) }.take(80)
     }
 
-    Column(Modifier.fillMaxSize().background(BgEq).padding(16.dp)) {
+    var selected by remember { mutableStateOf(0) }
+    val listState = rememberLazyListState()
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(query) { selected = 0 }
+    LaunchedEffect(selected) { if (results.isNotEmpty()) listState.animateScrollToItem(selected) }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+
+    Column(Modifier.fillMaxSize().background(BgEq).padding(16.dp).onPreviewKeyEvent { e -> when (e.key) { Key.DirectionDown -> { if (selected < results.lastIndex) selected++; true }; Key.DirectionUp -> { if (selected > 0) selected--; true }; else -> false } }) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Text("AUTOEQ", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
@@ -71,10 +84,10 @@ fun AutoEqScreen(onClose: () -> Unit) {
         if (applying.isNotBlank()) Text("Primenjujem: $applying", color = Dim, fontSize = 13.sp)
         if (!loading && query.trim().length < 2)
             Text("Ukucaj bar 2 slova da pretražiš bazu.", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
-        LazyColumn(Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp)) {
-            items(results) { e ->
+        LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp).focusRequester(focus).focusable()) {
+            itemsIndexed(results) { index, e ->
                 Row(
-                    Modifier.fillMaxWidth().clickable {
+                    Modifier.fillMaxWidth().background(if (index == selected) Color(0xFFFFD54A) else Color.Transparent, RoundedCornerShape(10.dp)).clickable {
                         if (applying.isBlank()) {
                             applying = e.name
                             scope.launch {
@@ -94,7 +107,7 @@ fun AutoEqScreen(onClose: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(e.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(e.name, color = if (index == selected) Color(0xFF1A1A1A) else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         Text(e.source, color = Dim, fontSize = 11.sp)
                     }
                 }

@@ -564,6 +564,7 @@ OutlinedTextField(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Button(onClick = { val o = listOf(0, 15, 30, 60, 90); val n = o[(o.indexOf(sleepMinutes) + 1) % o.size]; sleepMinutes = n; sendSleep(n) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text(if (sleepMinutes > 0) "SLEEP %02d:%02d".format(sleepLeft / 60, sleepLeft % 60) else "SLEEP", fontSize = 11.sp) }
                     Button(
                         onClick = {
                             if (!recording) {
@@ -605,7 +606,8 @@ OutlinedTextField(
                 }
                 Spacer(Modifier.height(16.dp))
 
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(
                         enabled = url.isNotBlank(),
                         onClick = {
@@ -635,6 +637,8 @@ OutlinedTextField(
                     Text("PRONAĐI STANICE")
                 }
                 Spacer(Modifier.height(8.dp))
+                    }
+Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = { favoritesOpen = true }) {
                         Text("MOJE STANICE (${favorites.size})")
                     }
@@ -649,30 +653,9 @@ OutlinedTextField(
 
                     Spacer(Modifier.height(8.dp))
 
-                    Column {
-                        Text(
-                            if (sleepMinutes > 0)
-                                "SLEEP %02d:%02d".format(sleepLeft / 60, sleepLeft % 60)
-                            else "SLEEP TIMER",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            color = if (sleepMinutes > 0) Color(0xFF34D399) else Color(0xFF9AA4B2)
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(15, 30, 60, 90).forEach { m ->
-                                Button(
-                                    onClick = { sleepMinutes = m; sendSleep(m) },
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                ) { Text("${m}m", fontSize = 11.sp) }
-                            }
-                            if (sleepMinutes > 0) {
-                                TextButton(onClick = { sleepMinutes = 0; sendSleep(0) }) {
-                                    Text("OFF", fontSize = 11.sp)
-                                }
-                            }
-                        }
                     }
+
+                    
 
                     
                 }
