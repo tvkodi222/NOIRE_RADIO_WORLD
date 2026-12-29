@@ -12,10 +12,15 @@ val keystoreProps = Properties().apply {
 android {
     signingConfigs {
         create("release") {
-            storeFile = keystoreProps.getProperty("storeFile")?.toString()?.let { file(it) } ?: file("missing.keystore")
-            storePassword = keystoreProps.getProperty("storePassword")?.toString()
-            keyAlias = keystoreProps.getProperty("keyAlias")?.toString()
-            keyPassword = keystoreProps.getProperty("keyPassword")?.toString()
+            val envStore = System.getenv("ANDROID_KEYSTORE_FILE")
+            val envStorePass = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            val envAlias = System.getenv("ANDROID_KEY_ALIAS")
+            val envKeyPass = System.getenv("ANDROID_KEY_PASSWORD")
+            storeFile = if (envStore != null && file(envStore).exists()) file(envStore)
+                else keystoreProps.getProperty("storeFile")?.toString()?.let { file(it) } ?: file("missing.keystore")
+            storePassword = envStorePass ?: keystoreProps.getProperty("storePassword")?.toString()
+            keyAlias = envAlias ?: keystoreProps.getProperty("keyAlias")?.toString()
+            keyPassword = envKeyPass ?: keystoreProps.getProperty("keyPassword")?.toString()
         }
     }
     namespace = "com.noire.radioworld"
