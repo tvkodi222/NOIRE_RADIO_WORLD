@@ -88,18 +88,18 @@ fun FavoritesScreen(
             )
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
-                Text("UVOZ", color = Color(0xFFB58CFF))
+                Text(tr("UVOZ"), color = Color(0xFFB58CFF))
             }
             TextButton(onClick = { exportLauncher.launch("noire-favorites.json") }) {
-                Text("IZVOZ", color = Color(0xFF34D399))
+                Text(tr("IZVOZ"), color = Color(0xFF34D399))
             }
             TextButton(onClick = onClose) {
-                Text("ZATVORI", color = Color(0xFF9AA4B2))
+                Text(tr("ZATVORI"), color = Color(0xFF9AA4B2))
             }
         }
         if (stations.isEmpty()) {
             Spacer(Modifier.height(24.dp))
-            Text("Nema sačuvanih stanica.", color = Color(0xFF9AA4B2))
+            Text(tr("Nema sačuvanih stanica."), color = Color(0xFF9AA4B2))
         }
         Column(Modifier.verticalScroll(scrollState)) {
             stations.forEachIndexed { index, st ->
@@ -107,7 +107,7 @@ fun FavoritesScreen(
                     Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
-                        .background(Color(0xFFFFD54A), RoundedCornerShape(14.dp))
+                        .background(com.noire.radioworld.NeonBrush, RoundedCornerShape(14.dp))
                         .clickable { onPlay(st) }
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically

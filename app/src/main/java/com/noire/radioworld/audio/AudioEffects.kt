@@ -24,7 +24,7 @@ object AudioEffects {
         if (id == 0 || id == sessionId) return
         release()
         sessionId = id
-        if (Build.VERSION.SDK_INT >= 28) {
+        if (false) {
             runCatching { setupDynamics(id) }
         } else {
             runCatching { setupLegacy(id) }

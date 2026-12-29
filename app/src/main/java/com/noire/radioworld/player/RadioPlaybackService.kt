@@ -32,11 +32,56 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import com.noire.radioworld.audio.AudioEffects
+import com.noire.radioworld.audio.EqStore
 import kotlin.math.ceil
 
 class RadioPlaybackService : MediaLibraryService() {
 
     private val libraryCallback = object : MediaLibrarySession.Callback {
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo
+        ): MediaSession.ConnectionResult {
+            val sessionCmds = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
+                .buildUpon()
+                .add(androidx.media3.session.SessionCommand(EQ_NEXT_ACTION, Bundle.EMPTY))
+                .build()
+            val playerCmds = MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
+                .buildUpon()
+                .add(Player.COMMAND_SEEK_TO_NEXT)
+                .add(Player.COMMAND_SEEK_TO_PREVIOUS)
+                .add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                .add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+                .build()
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(sessionCmds)
+                .setAvailablePlayerCommands(playerCmds)
+                .setCustomLayout(ImmutableList.of(eqButton()))
+                .build()
+        }
+
+        override fun onPostConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo
+        ) {
+            super.onPostConnect(session, controller)
+            session.setCustomLayout(controller, ImmutableList.of(eqButton()))
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: androidx.media3.session.SessionCommand,
+            args: Bundle
+        ): ListenableFuture<androidx.media3.session.SessionResult> {
+            if (customCommand.customAction == EQ_NEXT_ACTION) {
+                handler.post { cycleEq() }
+            }
+            return Futures.immediateFuture(
+                androidx.media3.session.SessionResult(androidx.media3.session.SessionResult.RESULT_SUCCESS)
+            )
+        }
+
         override fun onGetLibraryRoot(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
@@ -127,6 +172,23 @@ class RadioPlaybackService : MediaLibraryService() {
             )
         }
 
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>
+        ): ListenableFuture<MutableList<MediaItem>> {
+            val favs = FavoriteStore.load(this@RadioPlaybackService)
+            val resolved = mediaItems.map { item ->
+                if (item.localConfiguration != null) item else {
+                    val st = favs.firstOrNull { it.url == item.mediaId }
+                        ?: searchResults.firstOrNull { it.url == item.mediaId }
+                        ?: SavedStation(url = item.mediaId, name = item.mediaId)
+                    stationItem(st)
+                }
+            }.toMutableList()
+            return Futures.immediateFuture(resolved)
+        }
+
         override fun onSearch(
             session: MediaLibrarySession,
             browser: MediaSession.ControllerInfo,
@@ -191,6 +253,58 @@ class RadioPlaybackService : MediaLibraryService() {
     }
 
     private var mediaSession: MediaLibrarySession? = null
+    private var exoPlayer: ExoPlayer? = null
+    private val EQ_NEXT_ACTION = "noire_eq_next"
+
+    private fun eqButton(): androidx.media3.session.CommandButton {
+        val cur = EqStore.getPreset(this)
+        val label = if (cur.isBlank()) "AUTOEQ" else "EQ: " + cur
+        return androidx.media3.session.CommandButton.Builder()
+            .setDisplayName(label)
+            .setIconResId(android.R.drawable.ic_menu_preferences)
+            .setSessionCommand(androidx.media3.session.SessionCommand(EQ_NEXT_ACTION, Bundle.EMPTY))
+            .build()
+    }
+
+    private fun cycleEq() {
+        val list = com.noire.radioworld.audio.EqPresets.genres
+        if (list.isEmpty()) return
+        val cur = EqStore.getPreset(this)
+        val idx = list.indexOfFirst { it.first == cur }
+        val (name, curve) = list[(idx + 1) % list.size]
+        curve.take(10).forEachIndexed { i, v ->
+            AudioEffects.setBand(i, v)
+            EqStore.saveBand(this, i, v)
+        }
+        EqStore.savePreset(this, name)
+        mediaSession?.setCustomLayout(ImmutableList.of(eqButton()))
+    }
+
+
+    private fun stepStation(delta: Int) {
+        val exo = exoPlayer ?: return
+        val stations = FavoriteStore.load(this)
+        if (stations.isEmpty()) return
+        val current = exo.currentMediaItem?.localConfiguration?.uri?.toString()
+        val found = stations.indexOfFirst { it.url == current }
+        val size = stations.size
+        val next = if (found < 0) 0 else ((found + delta) % size + size) % size
+        val station = stations[next]
+        val item = androidx.media3.common.MediaItem.Builder()
+            .setUri(station.url)
+            .setMediaMetadata(
+                androidx.media3.common.MediaMetadata.Builder()
+                    .setTitle(station.title())
+                    .setArtist("NOIRÉ RADIO WORLD")
+                    .build()
+            )
+            .build()
+        lastItem = item
+        retryAttempts = 0
+        exo.setMediaItem(item)
+        exo.prepare()
+        exo.playWhenReady = true
+    }
     private val handler = Handler(Looper.getMainLooper())
     private var sleepEndAt = 0L
     private var sleepTick: Runnable? = null
@@ -205,6 +319,7 @@ class RadioPlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
+        EqStore.load(this)
 
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
@@ -216,6 +331,24 @@ class RadioPlaybackService : MediaLibraryService() {
             .setAudioAttributes(audioAttributes, true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        exoPlayer = player
+        val sessionPlayer = object : androidx.media3.common.ForwardingPlayer(player) {
+            override fun seekToNext() = stepStation(1)
+            override fun seekToNextMediaItem() = stepStation(1)
+            override fun seekToPrevious() = stepStation(-1)
+            override fun seekToPreviousMediaItem() = stepStation(-1)
+            override fun getAvailableCommands(): Player.Commands =
+                super.getAvailableCommands().buildUpon()
+                    .add(Player.COMMAND_SEEK_TO_NEXT)
+                    .add(Player.COMMAND_SEEK_TO_PREVIOUS)
+                    .add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                    .add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+                    .build()
+            override fun isCommandAvailable(command: Int): Boolean =
+                availableCommands.contains(command)
+            override fun hasNextMediaItem(): Boolean = true
+            override fun hasPreviousMediaItem(): Boolean = true
+        }
 
         player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
             override fun onAudioSessionIdChanged(
@@ -248,7 +381,7 @@ class RadioPlaybackService : MediaLibraryService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
-        mediaSession = MediaLibrarySession.Builder(this, player, libraryCallback)
+        mediaSession = MediaLibrarySession.Builder(this, sessionPlayer, libraryCallback)
             .setSessionActivity(sessionActivity)
             .build()
     }
@@ -257,8 +390,26 @@ class RadioPlaybackService : MediaLibraryService() {
         when (intent?.action) {
             ACTION_SLEEP -> beginSleep(intent.getIntExtra(EXTRA_MINUTES, 0))
             ACTION_SLEEP_CANCEL -> stopSleep()
+            ACTION_ALARM -> startAlarmPlayback(intent)
         }
         return super.onStartCommand(intent, flags, startId)
+    }
+
+    private fun startAlarmPlayback(intent: Intent) {
+        val url = intent.getStringExtra(EXTRA_ALARM_URL) ?: return
+        val name = intent.getStringExtra(EXTRA_ALARM_NAME).orEmpty()
+        val p = mediaSession?.player ?: return
+        val item = androidx.media3.common.MediaItem.Builder()
+            .setUri(url)
+            .setMediaMetadata(
+                androidx.media3.common.MediaMetadata.Builder()
+                    .setTitle(name.ifBlank { url })
+                    .setArtist("NOIRÉ RADIO WORLD")
+                    .build()
+            ).build()
+        p.setMediaItem(item)
+        p.prepare()
+        p.playWhenReady = true
     }
 
     private fun scheduleReconnect(player: ExoPlayer) {
@@ -351,6 +502,9 @@ class RadioPlaybackService : MediaLibraryService() {
     companion object {
         const val ACTION_SLEEP = "com.noire.radioworld.SLEEP"
         const val ACTION_SLEEP_CANCEL = "com.noire.radioworld.SLEEP_CANCEL"
+        const val ACTION_ALARM = "com.noire.radioworld.ALARM"
+        const val EXTRA_ALARM_URL = "alarm_url"
+        const val EXTRA_ALARM_NAME = "alarm_name"
         const val EXTRA_MINUTES = "minutes"
     }
 }

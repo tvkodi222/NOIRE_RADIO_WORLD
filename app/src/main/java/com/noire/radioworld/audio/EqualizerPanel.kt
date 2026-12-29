@@ -222,7 +222,7 @@ fun EqualizerPanel(onClose: () -> Unit) {
                     onClick = { eqActions[i]() },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = if (i == eqSelected) Color(0xFFFFD54A) else Color.Transparent
+                        containerColor = if (i == eqSelected) Color(0xFF2F7BFF) else Color.Transparent
                     )
                 ) { Text(label, color = if (i == eqSelected) Color(0xFF1A1A1A) else Accent) }
             }

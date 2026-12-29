@@ -1,0 +1,65 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="vendor/mc.css">
+<link rel="stylesheet" href="vendor/mcd.css">
+<style>
+html,body,#map{height:100%;margin:0;background:#dde3e8;font-family:sans-serif}
+#close{position:absolute;top:12px;left:12px;z-index:1000;background:#080810;color:#fff;border:0;border-radius:20px;padding:10px 18px;font-weight:bold;box-shadow:0 2px 8px #0006}
+#cnt{position:absolute;top:12px;right:12px;z-index:1000;background:#080810cc;color:#fff;border-radius:14px;padding:6px 12px;font-size:12px}
+#sheet{position:absolute;left:0;right:0;bottom:0;z-index:1000;background:#191626;color:#fff;border-radius:18px 18px 0 0;padding:16px;display:none;box-shadow:0 -4px 16px #0008}
+#sheet h3{margin:0 0 4px;font-size:18px}#sheet .m{color:#9aa4b2;font-size:13px;margin-bottom:12px}
+#sheet button{border:0;border-radius:12px;padding:12px 22px;font-size:15px;font-weight:bold;margin-right:8px}
+#play{background:#ffd54a;color:#000}#fav{background:#2b2640;color:#fff}#x{background:transparent;color:#9aa4b2}
+</style></head><body>
+<div id="map"></div>
+<button id="close">&larr; ZATVORI</button><div id="cnt">0 stanica</div>
+<div id="sheet"><h3 id="nm"></h3><div class="m" id="mt"></div>
+<button id="play">&#9654; PUSTI</button><button id="fav">&#9825;</button><button id="x">ZATVORI</button></div>
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/markercluster.js"></script>
+<script src="world.js"></script>
+<script>
+const BASES=['https://de1.api.radio-browser.info','https://fi1.api.radio-browser.info','https://at1.api.radio-browser.info'];
+const map=L.map('map',{preferCanvas:true,zoomControl:false,minZoom:2,maxZoom:19,worldCopyJump:true}).setView([45,15],4);
+L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=cb1_5wt7_1_afa59420bbc196215be9cf79',{maxZoom:19,subdomains:'abcd',attribution:'&copy; OpenStreetMap &copy; CARTO'}).addTo(map);
+L.control.zoom({position:'bottomright'}).addTo(map);
+const cluster=L.markerClusterGroup({chunkedLoading:true,maxClusterRadius:45,disableClusteringAtZoom:13});
+map.addLayer(cluster);
+const tip=L.tooltip({direction:'top',offset:[0,-10]});
+const seen=new Map();let favs=new Set();let cur=null;
+const $=id=>document.getElementById(id);
+function B(){return window.AndroidBridge}
+function loadFavs(){try{const r=B().favoriteUrls();let a;try{a=JSON.parse(r)}catch(e){a=String(r).split('\n')}favs=new Set(a.map(x=>typeof x==='string'?x:(x&&x.url)).filter(Boolean))}catch(e){}}
+async function api(p){for(const b of BASES){try{const r=await fetch(b+p);if(r.ok)return await r.json()}catch(e){}}return[]}
+function add(list){const ms=[];for(const s of list){const u=s.url_resolved||s.url;
+if(!u||seen.has(u)||!s.geo_lat||!s.geo_long)continue;seen.set(u,s);
+const m=L.circleMarker([s.geo_lat,s.geo_long],{radius:8,color:'#fff',weight:2,fillColor:(s.approx?'#ff9100':'#7c4dff'),fillOpacity:.95});
+const label=()=>{
+  const text=document.createElement('span');
+  text.textContent=s.name||'Radio';
+  tip.setLatLng(m.getLatLng()).setContent(text).addTo(map);
+};
+m.on('mouseover',label);
+m.on('mouseout',()=>tip.remove());
+m.on('click',()=>{show(s,u);label()});ms.push(m)}
+cluster.addLayers(ms);$('cnt').textContent=seen.size+' stanica'}
+function show(s,u){cur={s,u};$('nm').textContent=s.name||'Radio';
+$('mt').textContent=[s.country,s.state,s.codec,s.bitrate?s.bitrate+' kbps':''].filter(Boolean).join(' · ');
+$('fav').innerHTML=favs.has(u)?'&#9829;':'&#9825;';$('sheet').style.display='block'}
+$('play').onclick=()=>{if(cur)B().play(cur.u,cur.s.name||'Radio')};
+$('fav').onclick=()=>{if(!cur)return;const{s,u}=cur;
+if(favs.has(u)){B().removeFavorite(u);favs.delete(u)}
+else{B().saveFavorite(s.name||'Radio',u,s.country||'',s.codec||'',s.bitrate|0);favs.add(u)}
+$('fav').innerHTML=favs.has(u)?'&#9829;':'&#9825;'};
+$('x').onclick=()=>{$('sheet').style.display='none'};
+$('close').onclick=()=>{try{B().close()}catch(e){history.back()}};
+let t=null,last='';
+map.on('moveend',()=>{clearTimeout(t);t=setTimeout(async()=>{
+const z=map.getZoom();if(z<6)return;const c=map.getCenter();
+const r=Math.round(map.distance(c,map.getBounds().getNorthEast()));
+const k=c.lat.toFixed(1)+','+c.lng.toFixed(1)+','+z;if(k===last)return;last=k;
+add(await api('/json/stations/search?has_geo_info=true&hidebroken=true&limit=1000&order=clickcount&reverse=true&geo_lat='+c.lat+'&geo_long='+c.lng+'&geo_distance='+r))},600)});
+loadFavs();add((window.WORLD||[]).map(e=>({name:e.n,url_resolved:e.u,country:e.c,state:e.s,codec:e.k,bitrate:e.b,geo_lat:e.la,geo_long:e.lo,approx:e.a})));
+api('/json/stations/search?has_geo_info=true&hidebroken=true&limit=3000&order=clickcount&reverse=true').then(add);
+</script></body></html>

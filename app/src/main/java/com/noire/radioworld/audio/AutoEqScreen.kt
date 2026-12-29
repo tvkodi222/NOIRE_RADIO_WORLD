@@ -87,7 +87,7 @@ fun AutoEqScreen(onClose: () -> Unit) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp).focusRequester(focus).focusable()) {
             itemsIndexed(results) { index, e ->
                 Row(
-                    Modifier.fillMaxWidth().background(if (index == selected) Color(0xFFFFD54A) else Color.Transparent, RoundedCornerShape(10.dp)).clickable {
+                    Modifier.fillMaxWidth().background(if (index == selected) com.noire.radioworld.NeonBrush else androidx.compose.ui.graphics.SolidColor(Color.Transparent), RoundedCornerShape(10.dp)).clickable {
                         if (applying.isBlank()) {
                             applying = e.name
                             scope.launch {

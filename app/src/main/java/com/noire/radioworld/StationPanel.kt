@@ -35,7 +35,7 @@ fun StationPanel(
             .fillMaxWidth()
             .padding(top = 16.dp, bottom = 8.dp)
             .background(Color(0xFF0B1730), RoundedCornerShape(18.dp))
-            .border(1.dp, Color(0xFF22D3EE), RoundedCornerShape(18.dp))
+            .border(1.5.dp, Neon.Line, RoundedCornerShape(18.dp))
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -59,7 +59,7 @@ fun StationPanel(
             )
         }
         Text(
-            text = if (isFav) "\u2665" else "\u2661",
+            text = if (isFav) "\u2665\uFE0E" else "\u2661\uFE0E",
             color = Color(0xFF22D3EE),
             fontSize = 24.sp,
             modifier = Modifier.clickable(enabled = url.isNotBlank()) {

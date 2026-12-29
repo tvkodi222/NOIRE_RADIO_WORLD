@@ -54,7 +54,7 @@ class GlobeActivity : ComponentActivity() {
             }
             webViewClient = WebViewClient()
             addJavascriptInterface(Bridge(), "AndroidBridge")
-            loadUrl("file:///android_asset/globe.html")
+            loadUrl("file:///android_asset/map.html")
         }
 
         setContentView(webView)

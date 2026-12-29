@@ -41,6 +41,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.drop
 
 @Composable
 fun BrowseScreen(
@@ -57,7 +59,18 @@ fun BrowseScreen(
     val listState = rememberLazyListState()
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    var sel by remember(selected) { mutableStateOf<String?>(null) }
+    var sel by remember(selected) { mutableStateOf<String?>(BrowseMemory.country[selected.label]) }
+    LaunchedEffect(sel) { BrowseMemory.country[selected.label] = sel }
+    LaunchedEffect(selected, loading) {
+        if (!loading && stations.isNotEmpty()) {
+            BrowseMemory.scroll["${selected.label}|$sel"]?.let { listState.scrollToItem(it.first, it.second) }
+        }
+    }
+    LaunchedEffect(selected, sel) {
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .drop(1)
+            .collect { BrowseMemory.scroll["${selected.label}|$sel"] = it }
+    }
     val countries = stations.map { it.country.ifBlank { "Ostalo" } }.distinct().sorted()
     val shown = if (sel == null) stations else stations.filter { it.country.ifBlank { "Ostalo" } == sel }
     var selectedUrl by remember { mutableStateOf<String?>(null) }
@@ -100,14 +113,14 @@ fun BrowseScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "PRONAĐI STANICE",
+                tr("PRONAĐI STANICE"),
                 color = Color(0xFFB58CFF),
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp
             )
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onClose) {
-                Text("ZATVORI", color = Color(0xFF9AA4B2))
+                Text(tr("ZATVORI"), color = Color(0xFF9AA4B2))
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -161,7 +174,7 @@ fun BrowseScreen(
                     Modifier
                         .fillMaxWidth()
                         .padding(vertical = 3.dp)
-                        .background(if (active) Color(0xFFFFD54A) else Color(0xFF191626), RoundedCornerShape(14.dp))
+                        .background(if (active) com.noire.radioworld.NeonBrush else androidx.compose.ui.graphics.SolidColor(Color(0xFF191626)), RoundedCornerShape(14.dp))
                         .clickable { onPlay(st) }
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -197,9 +210,14 @@ private fun CountryChip(label: String, active: Boolean, onClick: () -> Unit) {
         fontSize = 13.sp,
         fontWeight = FontWeight.Bold,
         modifier = Modifier
-            .background(if (active) Color(0xFFFFD54A) else Color(0xFF191626), RoundedCornerShape(50))
+            .background(if (active) com.noire.radioworld.NeonBrush else androidx.compose.ui.graphics.SolidColor(Color(0xFF191626)), RoundedCornerShape(50))
             .border(if (active) 2.dp else 0.dp, if (active) Color(0xFFFFFFFF) else Color.Transparent, RoundedCornerShape(50))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp)
     )
+}
+
+object BrowseMemory {
+    val country = HashMap<String, String?>()
+    val scroll = HashMap<String, Pair<Int, Int>>()
 }

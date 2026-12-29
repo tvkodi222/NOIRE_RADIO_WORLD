@@ -1,5 +1,8 @@
 package com.noire.radioworld
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
 import radio.icons.StationLogo
 
 import androidx.compose.foundation.verticalScroll
@@ -64,6 +67,7 @@ class MainActivity : ComponentActivity() {
 
         controllerFuture = future
 
+        ThemeStore.load(this)
         setContent {
             var player by remember { mutableStateOf<Player?>(null) }
             var connectionError by remember { mutableStateOf(false) }
@@ -133,6 +137,12 @@ private fun RadioWorldScreen(
     var showQuality by remember { mutableStateOf(false) }
     var sleepMinutes by remember { mutableStateOf(0) }
     var sleepLeft by remember { mutableStateOf(0) }
+    var showAlarm by remember { mutableStateOf(false) }
+    val alarmCtx = androidx.compose.ui.platform.LocalContext.current
+    var alarmAt by remember { mutableStateOf(AlarmStore.at(alarmCtx)) }
+    var alarmH by remember { mutableStateOf(7) }
+    var alarmM by remember { mutableStateOf(0) }
+    var alarmIdx by remember { mutableStateOf(0) }
     val playStream: (String) -> Unit = { stream ->
         player?.apply {
             val shown = icyName.ifBlank { stream }
@@ -221,10 +231,7 @@ private fun RadioWorldScreen(
                     else -> "UNKNOWN"
                 }
                 playing = p.isPlaying
-                status = "PLAYING=${p.isPlaying} | " +
-                    "READY=${p.playWhenReady} | " +
-                    "SUPPRESSION=${p.playbackSuppressionReason} | " +
-                    "STATE=$state | REASON=$playReason"
+                status = ""
             }
         }
 
@@ -295,16 +302,23 @@ private fun RadioWorldScreen(
         }
     }
 
-    val background = Brush.verticalGradient(
+    val dark = ThemeStore.dark
+    val background = if (dark) Brush.verticalGradient(
         listOf(
             Color(0xFF0A1A3A),
             Color(0xFF050B1A),
             Color(0xFF030712)
         )
+    ) else Brush.verticalGradient(
+        listOf(
+            Color(0xFFF7FAFF),
+            Color(0xFFEDF3FB),
+            Color(0xFFE2EBF7)
+        )
     )
 
     MaterialTheme(
-        colorScheme = darkColorScheme(
+        colorScheme = if (dark) darkColorScheme(
             primary = Color(0xFF22D3EE),
             onPrimary = Color(0xFF050B1A),
             secondary = Color(0xFF8B5CF6),
@@ -312,12 +326,20 @@ private fun RadioWorldScreen(
             surface = Color(0xFF0B1730),
             onSurface = Color.White,
  outline = Color(0xFF1E4A7A)
+ ) else lightColorScheme(
+            primary = Color(0xFF0E7490),
+            onPrimary = Color.White,
+            secondary = Color(0xFF7C3AED),
+            background = Color(0xFFF2F6FC),
+            surface = Color(0xFFFFFFFF),
+            onSurface = Color(0xFF0B1730),
+ outline = Color(0xFFB8CCE4)
  ),
  shapes = androidx.compose.material3.Shapes(extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(14.dp), small = androidx.compose.foundation.shape.RoundedCornerShape(14.dp), medium = androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = Color(0xFF050B1A)
+            color = if (dark) Color(0xFF050B1A) else Color(0xFFF2F6FC)
         ) {
             // NOIRE_FAVORITES_UI
             var favorites by remember {
@@ -330,7 +352,31 @@ private fun RadioWorldScreen(
             var browseLoading by remember { mutableStateOf(false) }
             var browseLoaded by remember { mutableStateOf(false) }
             var favoritesOpen by remember { mutableStateOf(false) }
+            var settingsOpen by remember { mutableStateOf(false) }
+            var driveOpen by remember { mutableStateOf(false) }
             Box(Modifier.fillMaxSize()) {
+            if (settingsOpen) SettingsSheet(context, { settingsOpen = false }, { driveOpen = true; settingsOpen = false })
+            if (driveOpen) DriveMode(
+                currentTrack,
+                onPrev = {
+                    val list = favorites
+                    if (list.isNotEmpty()) {
+                        val idx = list.indexOfFirst { it.url == url }
+                        val prev = if (idx <= 0) list.last() else list[idx - 1]
+                        url = prev.url; icyName = prev.title(); playStream(prev.url)
+                    }
+                },
+                onPlayPause = { player?.let { if (it.isPlaying) it.pause() else it.play() } },
+                onNext = {
+                    val list = favorites
+                    if (list.isNotEmpty()) {
+                        val idx = list.indexOfFirst { it.url == url }
+                        val next = if (idx < 0 || idx >= list.size - 1) list.first() else list[idx + 1]
+                        url = next.url; icyName = next.title(); playStream(next.url)
+                    }
+                },
+                onClose = { driveOpen = false }
+            )
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -340,12 +386,16 @@ private fun RadioWorldScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Top
             ) {
-                Text(
-                    "NOIRÉ",
-                    color = Color(0xFF22D3EE),
-                    fontSize = 42.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Box(Modifier.fillMaxWidth()) {
+                    Text(
+                        "NOIRÉ",
+                        color = Neon.Cyan,
+                        fontSize = 42.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                    NeonGlobeButton("⚙", { settingsOpen = true }, Modifier.align(Alignment.TopEnd))
+                }
 
                 Text(
                     "RADIO WORLD",
@@ -357,7 +407,7 @@ private fun RadioWorldScreen(
                 Spacer(Modifier.height(12.dp))
 
                 Text(
-                    "NOW PLAYING",
+                    tr("NOW PLAYING"),
                     color = Color(0xFF22D3EE),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
@@ -383,6 +433,23 @@ private fun RadioWorldScreen(
 
                 Spacer(Modifier.height(20.dp))
 
+                val startPlay: () -> Unit = {
+                    val stream = url.trim()
+                    if (stream.startsWith("https://") || stream.startsWith("http://")) {
+                        player?.apply {
+                            val currentUrl = currentMediaItem?.localConfiguration?.uri?.toString()
+                            if (currentUrl != stream) {
+                                currentTrack = "ČEKA SE PESMA..."
+                                setMediaItem(MediaItem.Builder().setUri(stream).build())
+                                prepare()
+                            }
+                            play()
+                        }
+                        status = "CONNECTING..."
+                    } else {
+                        status = "INVALID STREAM URL"
+                    }
+                }
                 OutlinedTextField(
                     value = url,
                     onValueChange = {
@@ -390,8 +457,14 @@ private fun RadioWorldScreen(
                         preferences.edit().putString("last_radio_url", it).apply()
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Radio stream URL") },
+                    label = { Text(tr("Radio stream URL")) },
                     singleLine = true,
+                    trailingIcon = {
+                        NeonPlayIcon(
+                            enabled = player != null && !playing && url.isNotBlank(),
+                            onClick = { startPlay() }
+                        )
+                    },
                     shape = RoundedCornerShape(14.dp),
                     textStyle = androidx.compose.ui.text.TextStyle(
                         color = Color.White,
@@ -403,27 +476,21 @@ private fun RadioWorldScreen(
                         focusedContainerColor = Color(0xFF0B1730),
                         unfocusedContainerColor = Color(0xFF0B1730),
                         focusedBorderColor = Color(0xFF22D3EE),
-                        unfocusedBorderColor = Color(0xFF1E4A7A),
+                        unfocusedBorderColor = Color(0xFF2F7BFF),
                         focusedLabelColor = Color(0xFF22D3EE),
                         unfocusedLabelColor = Color.LightGray,
                         cursorColor = Color(0xFF22D3EE)
                     )
                 )
 
-                Button(
+                NeonGlobeButton(
+                    label = tr("EXPLORE THE WORLD GLOBE"),
                     onClick = {
                         context.startActivity(
                             android.content.Intent(context, GlobeActivity::class.java)
                         )
-                    },
-                    modifier = Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF0EA5E9), Color(0xFF2F6BFF), Color(0xFF8B5CF6))), RoundedCornerShape(50)),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Transparent,
-                        contentColor = Color.White
-                    )
-                ) {
-                    Text("EXPLORE THE WORLD GLOBE")
-                }
+                    }
+                )
 
                 LaunchedEffect(Unit) {
                     if (favorites.any { it.name.isBlank() }) {
@@ -440,6 +507,7 @@ private fun RadioWorldScreen(
                     favorites = favorites,
                     onFavoritesChange = { favorites = it }
                 )
+                NeonBars(active = playing)
 
                 LaunchedEffect(browseOpen, browseRegion) {
                     if (!browseOpen || browseLoaded) return@LaunchedEffect
@@ -457,7 +525,20 @@ OutlinedTextField(
                     onValueChange = { searchQuery = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("SEARCH STANICA") },
+                    label = { Text(tr("SEARCH STANICA")) },
+                    leadingIcon = { Text("🔍") },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedContainerColor = Color(0xFF0B1730),
+                        unfocusedContainerColor = Color(0xFF0B1730),
+                        focusedBorderColor = Color(0xFF22D3EE),
+                        unfocusedBorderColor = Color(0xFF2F7BFF),
+                        focusedLabelColor = Color(0xFF22D3EE),
+                        unfocusedLabelColor = Color.LightGray,
+                        cursorColor = Color(0xFF22D3EE)
+                    ),
                     trailingIcon = {
                         if (searchQuery.isNotBlank()) {
                             IconButton(onClick = {
@@ -469,7 +550,7 @@ OutlinedTextField(
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(
+                    NeonButton(
                         onClick = {
                             val q = searchQuery.trim()
                             val startPage = if (q == lastSearchQuery) lastSearchPage else 0
@@ -485,13 +566,13 @@ OutlinedTextField(
                             }
                         },
                         enabled = searchQuery.isNotBlank() && !searchBusy
-                    ) { Text(if (searchBusy) "TRAŽIM..." else "TRAŽI") }
-                    Button(onClick = {
+                    ) { Text(if (searchBusy) tr("TRAŽIM...") else tr("TRAŽI")) }
+                    NeonButton(onClick = {
                         searchQuery = ""
                         searchResults = emptyList()
                         searchPage = 0
                         searchHasMore = false
-                    }) { Text("OČISTI") }
+                    }) { Text(tr("OČISTI")) }
                 }
                 if (searchResults.isNotEmpty()) {
                     Row(
@@ -499,7 +580,7 @@ OutlinedTextField(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Button(
+                        NeonButton(
                             onClick = {
                                 val p = (searchPage - 1).coerceAtLeast(0)
                                 scope.launch {
@@ -516,7 +597,7 @@ OutlinedTextField(
                             enabled = searchPage > 0 && !searchBusy
                         ) { Text("◀") }
                         Text("Strana ${searchPage + 1}", Modifier.weight(1f))
-                        Button(
+                        NeonButton(
                             onClick = {
                                 val p = searchPage + 1
                                 scope.launch {
@@ -566,8 +647,50 @@ OutlinedTextField(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Button(onClick = { val o = listOf(0, 15, 30, 60, 90); val n = o[(o.indexOf(sleepMinutes) + 1) % o.size]; sleepMinutes = n; sendSleep(n) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text(if (sleepMinutes > 0) "SLEEP %02d:%02d".format(sleepLeft / 60, sleepLeft % 60) else "SLEEP", fontSize = 11.sp) }
-                    Button(
+                    NeonButton(onClick = { val o = listOf(0, 15, 30, 60, 90); val n = o[(o.indexOf(sleepMinutes) + 1) % o.size]; sleepMinutes = n; sendSleep(n) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text(if (sleepMinutes > 0) (tr("SLEEP") + " %02d:%02d").format(sleepLeft / 60, sleepLeft % 60) else tr("SLEEP"), fontSize = 11.sp) }
+                    NeonButton(onClick = { showAlarm = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text(if (alarmAt > 0L) tr("ALARM") + " " + java.text.SimpleDateFormat("HH:mm").format(alarmAt) else tr("ALARM"), fontSize = 11.sp) }
+                    if (showAlarm) {
+                        androidx.compose.ui.window.Dialog(onDismissRequest = { showAlarm = false }) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth()
+                                    .background(Color(0xFF0B1730), RoundedCornerShape(20.dp))
+                                    .border(2.dp, androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF22D3EE), Color(0xFF2F7BFF), Color(0xFF9333EA))), RoundedCornerShape(20.dp))
+                                    .padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(tr("ALARM"), color = Color(0xFF22D3EE), fontSize = 18.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    NeonButton(onClick = { alarmH = (alarmH + 23) % 24 }) { Text("−") }
+                                    Text("%02d".format(alarmH) + " h", color = Color.White, fontSize = 26.sp)
+                                    NeonButton(onClick = { alarmH = (alarmH + 1) % 24 }) { Text("+") }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    NeonButton(onClick = { alarmM = (alarmM + 55) % 60 }) { Text("−") }
+                                    Text("%02d".format(alarmM) + " min", color = Color.White, fontSize = 26.sp)
+                                    NeonButton(onClick = { alarmM = (alarmM + 5) % 60 }) { Text("+") }
+                                }
+                                val st = favorites.getOrNull(alarmIdx)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    NeonButton(onClick = { if (favorites.isNotEmpty()) alarmIdx = (alarmIdx + favorites.size - 1) % favorites.size }) { Text("◀") }
+                                    Text(st?.title() ?: "Nema sačuvanih stanica", color = Color.White, fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                                    NeonButton(onClick = { if (favorites.isNotEmpty()) alarmIdx = (alarmIdx + 1) % favorites.size }) { Text("▶") }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    NeonButton(onClick = {
+                                        if (st != null) {
+                                            val t = AlarmStore.schedule(alarmCtx, st, alarmH, alarmM)
+                                            if (t > 0L) { alarmAt = t; showAlarm = false } else {
+                                                alarmCtx.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:" + alarmCtx.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                                            }
+                                        }
+                                    }, enabled = st != null) { Text(tr("SAČUVAJ")) }
+                                    if (alarmAt > 0L) NeonButton(onClick = { AlarmStore.cancel(alarmCtx); alarmAt = 0L; showAlarm = false }) { Text(tr("ISKLJUČI")) }
+                                }
+                            }
+                        }
+                    }
+                    NeonButton(
                         onClick = {
                             if (!recording) {
                                 val f = recorder.start(url, icyName.ifBlank { "radio" })
@@ -586,7 +709,7 @@ OutlinedTextField(
                             }
                         },
                         enabled = url.isNotBlank()
-                    ) { Text(if (recording) "STOP" else "REC") }
+                    ) { Text(if (recording) tr("STOP") else tr("REC")) }
 
                     Column {
                         Text(
@@ -610,7 +733,7 @@ OutlinedTextField(
 
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(
+                    NeonButton(
                         enabled = url.isNotBlank(),
                         onClick = {
                             val u = url.trim()
@@ -632,25 +755,25 @@ Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             }
                         }
                     ) {
-                        Text("SAČUVAJ")
+                        Text(tr("SAČUVAJ"))
                     }
 
-                Button(onClick = { browseOpen = true }) {
-                    Text("PRONAĐI STANICE")
+                NeonButton(onClick = { browseOpen = true }) {
+                    Text(tr("PRONAĐI STANICE"))
                 }
                 Spacer(Modifier.height(8.dp))
                     }
 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = { favoritesOpen = true }) {
-                        Text("MOJE STANICE (${favorites.size})")
+                    NeonButton(onClick = { favoritesOpen = true }) {
+                        Text(tr("MOJE STANICE") + " (${favorites.size})")
                     }
 
-                    Button(onClick = { showEq = true }) {
+                    NeonButton(onClick = { showEq = true }) {
                         Text("EQ")
                     }
 
-                    Button(onClick = { showQuality = true }) {
-                        Text("KVALITET")
+                    NeonButton(onClick = { showQuality = true }) {
+                        Text(tr("KVALITET"))
                     }
 
                     Spacer(Modifier.height(8.dp))
@@ -667,7 +790,7 @@ Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Button(
+                    NeonButton(
                         onClick = {
                             val stream = url.trim()
                             if (stream.startsWith("https://") ||
@@ -699,10 +822,10 @@ Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             contentColor = Color.White
                         )
                     ) {
-                        Text("PLAY")
+                        Text(tr("PLAY"))
                     }
 
-                    Button(
+                    NeonButton(
                         onClick = { player?.pause() },
                         enabled = player != null && playing,
                         colors = ButtonDefaults.buttonColors(
@@ -710,7 +833,7 @@ Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             contentColor = Color.White
                         )
                     ) {
-                        Text("PAUSE")
+                        Text(tr("PAUSE"))
                     }
 
                     OutlinedButton(
@@ -724,7 +847,7 @@ Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             contentColor = Color.White
                         )
                     ) {
-                        Text("STOP")
+                        Text(tr("STOP"))
                     }
                 }
             }
